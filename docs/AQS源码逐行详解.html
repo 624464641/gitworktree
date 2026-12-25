@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AQS 源码逐行详解 · AbstractQueuedSynchronizer</title>
+<style>
+:root{
+  --bg:#ffffff; --bg2:#f8f7f4; --bg3:#f1efea; --code:#f6f5f1;
+  --tx:#1f1f1d; --tx2:#5f5e5a; --tx3:#8a8880;
+  --bd:#e5e3db; --bd2:#cfccc2;
+  --blue:#185FA5; --blueL:#E6F1FB;
+  --teal:#0F6E56; --tealL:#E1F5EE;
+  --purple:#534AB7; --purpleL:#EEEDFE;
+  --amber:#854F0B; --amberL:#FAEEDA;
+  --red:#A32D2D; --redL:#FCEBEB;
+  --green:#3B6D11; --greenL:#EAF3DE;
+  --pink:#993556; --pinkL:#FBEAF0;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#1c1b19; --bg2:#232220; --bg3:#2a2926; --code:#242320;
+    --tx:#ecebe6; --tx2:#a8a69e; --tx3:#7d7b74;
+    --bd:#37362f; --bd2:#4a4941;
+    --blue:#85B7EB; --blueL:#132c44;
+    --teal:#5DCAA5; --tealL:#0e2e26;
+    --purple:#AFA9EC; --purpleL:#241f47;
+    --amber:#EF9F27; --amberL:#3a2a0d;
+    --red:#F09595; --redL:#3d1717;
+    --green:#C0DD97; --greenL:#233311;
+    --pink:#ED93B1; --pinkL:#3a1a26;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; padding:0 0 120px;
+  background:var(--bg); color:var(--tx);
+  font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  font-size:15px; line-height:1.85;
+}
+.wrap{max-width:1000px;margin:0 auto;padding:0 28px}
+h1{font-size:28px;font-weight:600;margin:56px 0 6px;letter-spacing:-.3px}
+h2{font-size:22px;font-weight:600;margin:64px 0 4px;padding-top:22px;border-top:2px solid var(--bd2);letter-spacing:-.2px}
+h2 .num{color:var(--blue);font-family:ui-monospace,Consolas,monospace;font-size:19px;margin-right:10px}
+h3{font-size:17px;font-weight:600;margin:40px 0 8px;color:var(--tx)}
+h4{font-size:15px;font-weight:600;margin:26px 0 6px;color:var(--tx2)}
+p{margin:10px 0}
+code{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:.9em;
+  background:var(--bg3);padding:1.5px 5px;border-radius:4px;color:var(--tx)}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.sub{color:var(--tx2);font-size:14px;margin:0 0 4px}
+.meta{background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:16px 20px;margin:22px 0;font-size:14px;color:var(--tx2)}
+.meta b{color:var(--tx)}
+
+.toc{background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:18px 24px;margin:26px 0 10px;columns:2;column-gap:34px}
+.toc ol{margin:0;padding-left:22px}
+.toc li{margin:3px 0;font-size:14px;break-inside:avoid}
+.toc a{color:var(--tx)}
+
+.ly{width:100%;border-collapse:collapse;margin:14px 0 26px;font-size:13.5px}
+.ly tr{border-bottom:1px solid var(--bd)}
+.ly tr:last-child{border-bottom:none}
+.ly .ln{width:56px;text-align:right;vertical-align:top;padding:5px 12px 5px 0;
+  font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--tx3);
+  user-select:none;white-space:nowrap}
+.ly .cd{width:47%;vertical-align:top;padding:5px 16px 5px 12px;
+  font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12.5px;
+  line-height:1.65;white-space:pre-wrap;word-break:break-word;background:var(--code);
+  border-left:1px solid var(--bd)}
+.ly .an{vertical-align:top;padding:5px 0 5px 16px;color:var(--tx);font-size:13.5px;line-height:1.7}
+.ly .an em{font-style:normal;color:var(--tx2)}
+.ly tr.hi .cd{background:var(--amberL)}
+.ly tr.hi .an{background:linear-gradient(90deg,var(--amberL),transparent 60%)}
+.ly tr.key .cd{background:var(--blueL)}
+.ly tr.key .an{background:linear-gradient(90deg,var(--blueL),transparent 60%)}
+
+pre{background:var(--code);border:1px solid var(--bd);border-radius:10px;
+  padding:14px 18px;overflow-x:auto;font-size:12.5px;line-height:1.7;margin:12px 0}
+pre code{background:none;padding:0;font-size:12.5px}
+
+.tip,.warn,.note{border-radius:10px;padding:12px 18px;margin:18px 0;font-size:14px}
+.tip{background:var(--tealL);border-left:3px solid var(--teal)}
+.warn{background:var(--amberL);border-left:3px solid var(--amber)}
+.note{background:var(--blueL);border-left:3px solid var(--blue)}
+.tip b,.warn b,.note b{color:inherit}
+.tip .lb,.warn .lb,.note .lb{font-weight:600;display:block;margin-bottom:2px}
+
+table.t{width:100%;border-collapse:collapse;margin:14px 0 26px;font-size:13.5px}
+table.t th{background:var(--bg3);text-align:left;padding:8px 12px;font-weight:600;border:1px solid var(--bd)}
+table.t td{padding:7px 12px;border:1px solid var(--bd);vertical-align:top}
+table.t td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:20px;
+  font-family:ui-monospace,Consolas,monospace;margin-right:5px}
+.tag.v{background:var(--purpleL);color:var(--purple)}
+.tag.m{background:var(--blueL);color:var(--blue)}
+.tag.c{background:var(--greenL);color:var(--green)}
+.tag.n{background:var(--bg3);color:var(--tx2)}
+
+figure{margin:22px 0}
+figure svg{display:block;width:100%;height:auto;background:var(--bg2);border:1px solid var(--bd);border-radius:12px}
+figure figcaption{font-size:13px;color:var(--tx2);margin-top:8px;text-align:center}
+
+.src{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--tx3)}
+.u{border-bottom:2px solid var(--amber);background:var(--amberL)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>AQS 源码逐行详解</h1>
+<p class="sub">AbstractQueuedSynchronizer —— ReentrantLock、CountDownLatch、Semaphore、ThreadPoolExecutor 的公共地基</p>
+
+<div class="meta">
+<b>本文基于哪个文件：</b>你机器上 <code>C:\Program Files\Java\jdk-17.0.20.1\lib\src.zip</code>
+里的 <code>java.base/java/util/concurrent/locks/AbstractQueuedSynchronizer.java</code>，共 <b>1857 行</b>。
+<br><b>行号说明：</b>文中所有「行号」都指这个文件的行号。你在 IDEA 里
+<code>Ctrl+点击</code> 一个 <code>AbstractQueuedSynchronizer</code> 就能跳到同一个文件，行号一模一样。
+<br><b>已复制到：</b><code>D:\learn\xh-learn\docs\src\AbstractQueuedSynchronizer.java</code>
+（另有 <code>CountDownLatch.java</code>、<code>ReentrantLock.java</code>、<code>LockSupport.java</code> 一起放着方便对照）。
+<br><b>一个好消息：</b>我核对过，你另一棵树 <code>D:\learn\jdk</code>（OpenJDK 28）里的 AQS
+结构和这里<b>完全一样</b>（都有 <code>acquire(Node, int, ...)</code> 这个大方法，
+都没有老版的 <code>addWaiter</code>／<code>unparkSuccessor</code>），所以看哪份都一样。
+<br><b>关于纯注释（javadoc）行：</b>全文约 700 行是英文注释。我对它们做「摘要」而不是逐行翻译，
+把所有<b>代码行</b>都逐行讲了。
+</div>
+
+<div class="toc">
+<ol>
+<li><a href="#s1">AQS 到底解决什么问题</a></li>
+<li><a href="#s2">核心思想：三段式骨架</a></li>
+<li><a href="#s3">变量全景地图</a></li>
+<li><a href="#s4">逐个变量详解（17 个）</a></li>
+<li><a href="#s5">Node 的 6 个原子小工具</a></li>
+<li><a href="#s6">入队三件套：casTail / tryInitializeHead / enqueue</a></li>
+<li><a href="#s7">唤醒：signalNext / signalNextIfShared</a></li>
+<li><a href="#s8">▶ 主方法 acquire 逐行精读</a></li>
+<li><a href="#s9">清理：cleanQueue / cancelAcquire</a></li>
+<li><a href="#s10">子类要实现的 5 个钩子</a></li>
+<li><a href="#s11">对外的门面方法（acquire / release 全家桶）</a></li>
+<li><a href="#s12">查询类方法（hasQueuedThreads 等）</a></li>
+<li><a href="#s13">ConditionObject 条件变量</a></li>
+<li><a href="#s14">实战：用你的 Ticket + CountDownLatch 全程走一遍</a></li>
+<li><a href="#s15">常见疑问 FAQ（13 问）</a></li>
+<li><a href="#s16">一页速查表</a></li>
+</ol>
+</div>
+
+<h2 id="s1"><span class="num">01</span>AQS 到底解决什么问题</h2>
+
+<p>先忘掉代码。假设一个场景：</p>
+
+<p>你去银行办业务，<b>整个银行只有一个柜台</b>，一次只能服务一个人。</p>
+
+<ul>
+<li>柜台上面有一块牌子，写着 <b>「当前被占用」还是「空闲」</b>。</li>
+<li>空闲 → 你走过去直接办。这叫 <b>tryAcquire 成功</b>。</li>
+<li>被占用 → 你得<b>排队</b>。大厅里有条队列，你站到队尾。这叫 <b>入队</b>。</li>
+<li>柜台的人办完了，喊一声「下一位」。队首的人被叫醒。这叫 <b>release → unpark</b>。</li>
+<li>你等到一半不想等了（比如接到电话要走）→ 你得从队列里退出来，而且<b>不能让队伍断掉</b>。这叫 <b>取消（cancel）</b>。</li>
+<li>你自己在排队时睡着了（线程被操作系统挂起），有人喊你你得能听见。这叫 <b>park / unpark</b>。</li>
+</ul>
+
+<p>现在关键问题是：<b>这块牌子写什么内容、什么算「办完」，每个业务场景都不一样。</b></p>
+
+<ul>
+<li>「排队」这件事，所有场景都一样 → 这部分可以写成一套<b>通用的、极其讲究并发的框架</b>。</li>
+<li>「什么算拿到锁」这件事，每个场景都不一样 → 这部分<b>留给子类去写</b>。</li>
+</ul>
+
+<p><b>AQS 就是那个「排队的框架」。</b>它一点都不管你是锁、是信号量、还是倒计数器。
+它只管三件事：</p>
+
+<table class="t">
+<tr><th style="width:26%">AQS 负责</th><th>子类负责</th></tr>
+<tr>
+<td><b>排队</b>（CLH 队列的增删改查）<br><b>挂起与唤醒</b>（park / unpark）<br><b>取消与清理</b>（中断、超时后收拾残局）<br><b>记录一个人到底拿了什么</b>（state 这个数字）<br><b>公平性判断的材料</b>（队列里有谁）</td>
+<td><b>「什么算拿到」</b> → <code>tryAcquire</code> / <code>tryAcquireShared</code><br><b>「什么算放开」</b> → <code>tryRelease</code> / <code>tryReleaseShared</code><br><b>「state 这个数字怎么解读」</b><br><b>「我现在还拿着吗」</b> → <code>isHeldExclusively</code></td>
+</tr>
+</table>
+
+<div class="tip">
+<span class="lb">一句话记住</span>
+AQS 把 <code>state</code> 这个 <code>int</code> 数字<b>怎么解释</b>完全交给子类；
+自己只提供「拿不到就排队、放开就喊下一位）这一整套并发安全的机械装置。
+</div>
+
+<p>看看几个真实子类是怎么「解释 state」的，你立刻就懂了：</p>
+
+<table class="t">
+<tr><th style="width:26%">子类</th><th style="width:20%">state 是什么意思</th><th>tryAcquire / tryRelease 怎么写</th></tr>
+<tr>
+<td class="mono">ReentrantLock</td>
+<td>重入次数<br>0 = 没人拿，2 = 同一个人拿了两次</td>
+<td><code>tryAcquire</code>：如果 state==0 就 CAS 成 1 并记下主人；如果主人是我自己就 state+1。<br><code>tryRelease</code>：state-1，减到 0 就清空主人。</td>
+</tr>
+<tr>
+<td class="mono">CountDownLatch</td>
+<td>还剩几个没完成</td>
+<td>共享模式。<code>tryAcquireShared</code>：state==0 就返回 1（放行），否则 -1（排队）。<br><code>tryReleaseShared</code>：state-1，减到 0 时返回 true（触发唤醒所有人）。</td>
+</tr>
+<tr>
+<td class="mono">Semaphore</td>
+<td>还剩几张许可证</td>
+<td>共享模式。<code>tryAcquireShared</code>：state&gt;0 就 CAS 减 1。<br><code>tryReleaseShared</code>：CAS 加 1。</td>
+</tr>
+<tr>
+<td class="mono">ThreadPoolExecutor<br>.Worker</td>
+<td>0 = 空闲，1 = 有主，-1 = 要停产</td>
+<td>独占模式，就是最简单的 0/1 锁。</td>
+</tr>
+</table>
+
+<h2 id="s2"><span class="num">02</span>核心思想：三段式骨架</h2>
+
+<p>AQS 的公开方法虽然多，但<b>所有</b>「加锁」的方法最终都汇聚到一个私有方法：<code>acquire</code>（第 636 行）。<b>所有</b>「解锁」的方法都只做一件事：<code>signalNext(head)</code>。</p>
+
+<figure>
+<svg viewBox="0 0 680 372" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>AQS 三段式骨架</title>
+<desc>上层门面方法汇聚到 acquire 主方法和 signalNext 唤醒方法。</desc>
+<defs>
+<marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+
+<text x="40" y="26" font-size="13" font-weight="600" fill="#185FA5" font-family="Segoe UI,sans-serif">第一段：门面方法（public，对外）</text>
+<rect x="40" y="36" width="600" height="72" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="56" y="58" font-size="12.5" fill="#0C447C" font-family="Consolas,monospace">acquire(arg)　acquireInterruptibly(arg)　tryAcquireNanos(arg, nanos)</text>
+<text x="56" y="79" font-size="12.5" fill="#0C447C" font-family="Consolas,monospace">acquireShared(arg)　acquireSharedInterruptibly(arg)　tryAcquireSharedNanos(...)</text>
+<text x="56" y="99" font-size="12" fill="#378ADD" font-family="Segoe UI,sans-serif">它们只做一件事：解析参数，然后调下面那个大方法</text>
+
+<path d="M340 108 L340 138" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a2)"/>
+
+<text x="40" y="158" font-size="13" font-weight="600" fill="#0F6E56" font-family="Segoe UI,sans-serif">第二段：唯一的引擎（private，第 636 行）</text>
+<rect x="40" y="168" width="600" height="86" rx="10" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="56" y="192" font-size="13" font-weight="600" fill="#085041" font-family="Consolas,monospace">final int acquire(Node node, int arg, boolean shared,</text>
+<text x="56" y="212" font-size="13" font-weight="600" fill="#085041" font-family="Consolas,monospace">　　　　　　　　　boolean interruptible, boolean timed, long time)</text>
+<text x="56" y="236" font-size="12" fill="#1D9E75" font-family="Segoe UI,sans-serif">6 个参数把「独占/共享 × 可中断/不可中断 × 限时/不限时」全部组合起来</text>
+
+<path d="M340 254 L340 284" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a2)"/>
+
+<text x="40" y="304" font-size="13" font-weight="600" fill="#534AB7" font-family="Segoe UI,sans-serif">第三段：子类实现的钩子（protected，交给业务）</text>
+<rect x="40" y="314" width="600" height="44" rx="10" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="56" y="341" font-size="12.5" fill="#3C3489" font-family="Consolas,monospace">tryAcquire　tryRelease　tryAcquireShared　tryReleaseShared　isHeldExclusively</text>
+</svg>
+<figcaption>所有加锁入口最终都走进第 636 行那个 acquire；解锁入口最终都只调 signalNext(head)</figcaption>
+</figure>
+
+<div class="note">
+<span class="lb">为什么要「汇聚到一个方法」</span>
+注释第 430–433 行解释了：全部收进一个方法，能让编译器把「这个调用点永远是独占+不可中断+不限时」
+优化成一份专门的机器码（call-site specialization）。这是性能考虑，不是设计洁癖。
+</div>
+
+<h2 id="s3"><span class="num">03</span>变量全景地图</h2>
+
+<p>在讲每个变量之前，先把它们画在一起。这样你脑子里有一张图，后面每个变量都知道自己挂在哪。</p>
+
+<figure>
+<svg viewBox="0 0 680 430" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>AQS 的字段与 CLH 队列结构</title>
+<desc>一个 AQS 子类实例持有一个 int state 和 head/tail 两个节点引用，节点构成双向队列。</desc>
+<defs>
+<marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+
+<rect x="20" y="30" width="640" height="168" rx="14" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="40" y="54" font-size="13" font-weight="600" fill="#3C3489" font-family="Segoe UI,sans-serif">你的 AQS 子类实例（比如 new ReentrantLock().sync）</text>
+
+<rect x="40" y="66" width="176" height="52" rx="8" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.5"/>
+<text x="128" y="86" font-size="12" fill="#534AB7" text-anchor="middle" font-family="Consolas,monospace">state</text>
+<text x="128" y="104" font-size="11.5" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">一个 int，含义由子类定</text>
+
+<rect x="232" y="66" width="190" height="52" rx="8" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.5"/>
+<text x="327" y="86" font-size="12" fill="#534AB7" text-anchor="middle" font-family="Consolas,monospace">head  (volatile)</text>
+<text x="327" y="104" font-size="11.5" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">队首 · 惰性创建</text>
+
+<rect x="438" y="66" width="190" height="52" rx="8" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.5"/>
+<text x="533" y="86" font-size="12" fill="#534AB7" text-anchor="middle" font-family="Consolas,monospace">tail  (volatile)</text>
+<text x="533" y="104" font-size="11.5" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">队尾 · 只用 CAS 改</text>
+
+<text x="40" y="146" font-size="12" fill="#534AB7" font-family="Segoe UI,sans-serif">继承来的字段（在 AbstractOwnableSynchronizer 里）：</text>
+<rect x="40" y="154" width="588" height="32" rx="8" fill="#FFFFFF" stroke="#534AB7" stroke-width="0.5"/>
+<text x="56" y="175" font-size="12" fill="#5F5E5A" font-family="Consolas,monospace">private transient Thread exclusiveOwnerThread;   // 谁拿着（ReentrantLock 用来判重入）</text>
+
+<path d="M327 118 L327 216" fill="none" stroke="#185FA5" stroke-width="1.5" marker-end="url(#a3)"/>
+<path d="M533 118 L533 216" fill="none" stroke="#185FA5" stroke-width="1.5" marker-end="url(#a3)"/>
+
+<rect x="20" y="226" width="640" height="184" rx="14" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="40" y="248" font-size="13" font-weight="600" fill="#0C447C" font-family="Segoe UI,sans-serif">CLH 等待队列（双向链表，节点类型是 Node 的子类）</text>
+
+<rect x="40" y="262" width="132" height="76" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="0.5"/>
+<text x="106" y="282" font-size="11.5" fill="#185FA5" text-anchor="middle" font-family="Consolas,monospace">ExclusiveNode</text>
+<text x="106" y="300" font-size="11" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">hea d 所指的</text>
+<text x="106" y="316" font-size="11" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">「哨兵/哑结点」</text>
+<text x="106" y="331" font-size="10.5" fill="#8A8880" text-anchor="middle" font-family="Segoe UI,sans-serif">waiter = null</text>
+
+<rect x="196" y="262" width="132" height="76" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="0.5"/>
+<text x="262" y="282" font-size="11.5" fill="#185FA5" text-anchor="middle" font-family="Consolas,monospace">SharedNode</text>
+<text x="262" y="300" font-size="11" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">排在第一位的人</text>
+<text x="262" y="316" font-size="11" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">（下一个有资格拿）</text>
+<text x="262" y="331" font-size="10.5" fill="#8A8880" text-anchor="middle" font-family="Segoe UI,sans-serif">status = 1 (WAITING)</text>
+
+<rect x="352" y="262" width="132" height="76" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="0.5"/>
+<text x="418" y="282" font-size="11.5" fill="#185FA5" text-anchor="middle" font-family="Consolas,monospace">ExclusiveNode</text>
+<text x="418" y="300" font-size="11" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">排在第二位的人</text>
+<text x="418" y="316" font-size="11" fill="#5F5E5A" text-anchor="middle" font-family="Segoe UI,sans-serif">还在 park 睡觉</text>
+<text x="418" y="331" font-size="10.5" fill="#8A8880" text-anchor="middle" font-family="Segoe UI,sans-serif">status = 1 (WAITING)</text>
+
+<rect x="508" y="262" width="132" height="76" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text x="574" y="282" font-size="11.5" fill="#8A8880" text-anchor="middle" font-family="Consolas,monospace">ExclusiveNode</text>
+<text x="574" y="300" font-size="11" fill="#8A8880" text-anchor="middle" font-family="Segoe UI,sans-serif">取消的人</text>
+<text x="574" y="316" font-size="11" fill="#A32D2D" text-anchor="middle" font-family="Segoe UI,sans-serif">status &lt; 0</text>
+<text x="574" y="331" font-size="10.5" fill="#8A8880" text-anchor="middle" font-family="Segoe UI,sans-serif">(CANCELLED)</text>
+
+<path d="M172 290 L192 290" fill="none" stroke="#185FA5" stroke-width="1.5" marker-end="url(#a3)"/>
+<path d="M328 290 L348 290" fill="none" stroke="#185FA5" stroke-width="1.5" marker-end="url(#a3)"/>
+<path d="M484 290 L504 290" fill="none" stroke="#185FA5" stroke-width="1.5" marker-end="url(#a3)"/>
+<path d="M504 322 L348 322" fill="none" stroke="#888780" stroke-width="1" marker-end="url(#a3)"/>
+<path d="M348 322 L192 322" fill="none" stroke="#888780" stroke-width="1" marker-end="url(#a3)"/>
+
+<text x="182" y="283" font-size="10" fill="#185FA5" text-anchor="middle" font-family="Consolas,monospace">next</text>
+<text x="338" y="283" font-size="10" fill="#185FA5" text-anchor="middle" font-family="Consolas,monospace">next</text>
+<text x="494" y="283" font-size="10" fill="#185FA5" text-anchor="middle" font-family="Consolas,monospace">next</text>
+<text x="426" y="336" font-size="10" fill="#888780" text-anchor="middle" font-family="Consolas,monospace">prev（从 tail 倒着找更可靠）</text>
+
+<text x="40" y="378" font-size="12" fill="#0C447C" font-family="Segoe UI,sans-serif">关键：入队 = 只用一次 CAS 把自己接成新的 tail；出队 = 把 head 指向自己，并把自己的 prev 置 null。</text>
+<text x="40" y="398" font-size="12" fill="#0C447C" font-family="Segoe UI,sans-serif">head 永远是个「已经拿到锁、正在用」或者是「哑结点」的位置，它自己不代表排队者。</text>
+</svg>
+<figcaption>一个 AQS 实例 = 一个 state + 一条 CLH 双向队列</figcaption>
+</figure>
+
+<h3>全变量一览（先扫一眼，后面逐个展开）</h3>
+
+<table class="t">
+<tr><th style="width:13%">行号</th><th style="width:24%">变量</th><th style="width:13%">类型</th><th>一句话作用</th></tr>
+<tr><td class="mono">308</td><td class="mono">serialVersionUID</td><td class="mono">long</td><td>序列化版本号，和并发逻辑无关</td></tr>
+<tr><td class="mono">449</td><td class="mono">WAITING</td><td class="mono">int = 1</td><td>状态位：我在睡觉，需要被叫醒</td></tr>
+<tr><td class="mono">450</td><td class="mono">CANCELLED</td><td class="mono">int = 0x80000000</td><td>状态位：我放弃了（必须是负数）</td></tr>
+<tr><td class="mono">451</td><td class="mono">COND</td><td class="mono">int = 2</td><td>状态位：我在条件队列里等</td></tr>
+<tr><td class="mono">455</td><td class="mono">Node.prev</td><td class="mono">volatile Node</td><td>前驱。也是「我是否已出队」的判据</td></tr>
+<tr><td class="mono">456</td><td class="mono">Node.next</td><td class="mono">volatile Node</td><td>后继。唤醒时需要用它找到下一位</td></tr>
+<tr><td class="mono">457</td><td class="mono">Node.waiter</td><td class="mono">Thread</td><td>这个节点代表哪个线程（用来 unpark）</td></tr>
+<tr><td class="mono">458</td><td class="mono">Node.status</td><td class="mono">volatile int</td><td>状态位图，见上面三个常量</td></tr>
+<tr><td class="mono">480–485</td><td class="mono">STATUS / NEXT / PREV</td><td class="mono">long</td><td>三个字段在内存里的偏移量，给 Unsafe 用</td></tr>
+<tr><td class="mono">489–490</td><td class="mono">ExclusiveNode / SharedNode</td><td class="mono">class</td><td>用「类型」区分独占还是共享，不用额外字段</td></tr>
+<tr><td class="mono">492–494</td><td class="mono">ConditionNode.nextWaiter</td><td class="mono">ConditionNode</td><td>条件队列里的单向链接</td></tr>
+<tr><td class="mono">514</td><td class="mono">head</td><td class="mono">volatile Node</td><td>队首，惰性初始化</td></tr>
+<tr><td class="mono">519</td><td class="mono">tail</td><td class="mono">volatile Node</td><td>队尾，初始化后只通过 CAS 修改</td></tr>
+<tr><td class="mono">524</td><td class="mono">state</td><td class="mono">volatile int</td><td>同步状态，含义完全由子类定义</td></tr>
+<tr><td class="mono">1434/1436</td><td class="mono">firstWaiter / lastWaiter</td><td class="mono">ConditionNode</td><td>条件队列的首尾</td></tr>
+<tr><td class="mono">1845</td><td class="mono">U</td><td class="mono">Unsafe</td><td>用来做 CAS / 原子读写的工具</td></tr>
+<tr><td class="mono">1846–1851</td><td class="mono">STATE / HEAD / TAIL</td><td class="mono">long</td><td>三个大字段的偏移量</td></tr>
+</table>
+
+<h2 id="s4"><span class="num">04</span>逐个变量详解</h2>
+
+<h3>4.1 <span class="tag v">变量</span>serialVersionUID（第 308 行）</h3>
+<table class="ly">
+<tr><td class="ln">308</td><td class="cd">private static final long serialVersionUID = 7373984972572414691L;</td><td class="an">Java 序列化用的版本号。<em>和并发逻辑毫无关系，纯占位</em>。你不用管它。常量 <code>long</code> 写法也都带 <code>L</code> 后缀，这是 Java 语法。</td></tr>
+</table>
+
+<h3>4.2 <span class="tag c">常量</span>三个状态位：WAITING / CANCELLED / COND（第 448–451 行）</h3>
+
+<p>这是整份代码里<b>最需要讲清楚</b>的地方，因为它和你可能看过的老文章<b>完全不同</b>。</p>
+
+<table class="ly">
+<tr><td class="ln">448</td><td class="cd">// Node status bits, also used as argument and return values</td><td class="an"><em>注释：这些是「位」，同时也被当作参数和返回值用。</em>最后半句很重要——<code>cancelAcquire</code> 的返回值就是 <code>CANCELLED</code>。</td></tr>
+<tr class="key"><td class="ln">449</td><td class="cd">static final int WAITING   = 1;          // must be 1</td><td class="an">第 0 位（二进制 <code>0001</code>）：<b>「我在睡觉，需要被叫醒」</b>。注释 <code>must be 1</code> 是硬性要求，因为代码里用 <code>getAndUnsetStatus(WAITING)</code> 做 <code>old &amp; ~1</code> 来单独清掉这一位。</td></tr>
+<tr class="key"><td class="ln">450</td><td class="cd">static final int CANCELLED = 0x80000000; // must be negative</td><td class="an"><b>最高位 = 1，整个数就是负数。</b>注释 <code>must be negative</code> 同样是硬要求。全代码到处用 <code>status &lt; 0</code> 来判「这个人已经放弃了」——<b>一个比较指令就能判断，不用位运算</b>。<code>0x80000000</code> 是 <code>1000...0000</code>（32 位），作为有符号 int 就是 <code>-2147483648</code>。</td></tr>
+<tr class="key"><td class="ln">451</td><td class="cd">static final int COND      = 2;          // in a condition wait</td><td class="an">第 1 位（二进制 <code>0010</code>）：<b>「我在 Condition 的条件队列里等着」</b>。<code>await()</code> 时置上，<code>signal()</code> 时清掉。</td></tr>
+</table>
+
+<div class="warn">
+<span class="lb">⚠️ 和你网上看到的老版本完全不一样，别搞混</span>
+<p style="margin:6px 0"><b>老版 AQS（JDK 8 一直到 17 早期）</b>：<code>Node.waitStatus</code> 是一个「枚举」，取值是 5 个互斥的常量：</p>
+<pre style="margin:6px 0"><code>static final int CANCELLED =  1;   //  放弃
+static final int SIGNAL    = -1;   //  后继需要被唤醒
+static final int CONDITION = -2;   //  在条件队列
+static final int PROPAGATE = -3;   //  共享模式的传播
+// 0 = 初始状态
+</code></pre>
+<p style="margin:6px 0">这套设计的问题是：<b>一个 int 只能装一种状态</b>。既想表示「我在条件队列里」又想表示「我需要被唤醒」就做不到，得挪来挪去，代码很难读，而且每次改状态都要 CAS。</p>
+<p style="margin:6px 0"><b>新版 AQS（你手上这个，第 448 行注释直接写 <code>status bits</code>）</b>：把 <code>status</code> 改成<b>位图（bitmap）</b>，不同含义占不同二进制位，<b>可以同时成立</b>：</p>
+<table class="t" style="margin:8px 0">
+<tr><th>位</th><th>常量</th><th>含义</th><th>谁置上 / 谁清掉</th></tr>
+<tr><td class="mono">bit 0</td><td class="mono">WAITING = 1</td><td>需要被唤醒</td><td>park 前自己置上；唤醒者 <code>getAndUnsetStatus(WAITING)</code> 清掉</td></tr>
+<tr><td class="mono">bit 1</td><td class="mono">COND = 2</td><td>在条件队列里</td><td><code>await()</code> 时 <code>COND | WAITING</code> 一起置上；<code>signal()</code> 清掉 COND</td></tr>
+<tr><td class="mono">bit 31</td><td class="mono">CANCELLED</td><td>已放弃</td><td><code>cancelAcquire</code> 时直接整个赋值</td></tr>
+</table>
+<p style="margin:6px 0">注意第 1504 行：<code>node.setStatusRelaxed(COND | WAITING)</code> —— <b>一次赋值同时表达两件事</b>，这就是位图的价值。</p>
+<p style="margin:6px 0">还有个大变化：<b>老版的 <code>SIGNAL</code> 和 <code>PROPAGATE</code> 直接没了</b>。老版是「我标记后继需要唤醒」，新版改成「我自己标记我自己在等待」（<code>WAITING</code>），语义反过来了。所以你去搜 <code>SIGNAL</code> 会一无所获。</p>
+</div>
+
+<h3>4.3 <span class="tag v">变量</span>Node 的 4 个字段（第 454–458 行）</h3>
+
+<p><code>Node</code> 是队列里的「排队小票」。每个排队的人都有一张。它是 <code>abstract static class</code>——抽象是因为它自己不用，只用它的三个子类。</p>
+
+<table class="ly">
+<tr><td class="ln">453</td><td class="cd">/** CLH Nodes */</td><td class="an"><em>注释：这就是 CLH 队列的节点。</em>CLH 是三位学者 Craig、Landin、Hagersten 的姓氏缩写，原本是用来做自旋锁的队列，AQS 借用了它的形状但改成了阻塞式。</td></tr>
+<tr><td class="ln">454</td><td class="cd">abstract static class Node {</td><td class="an">声明抽象内部类。<code>abstract</code> 表示不能 <code>new Node()</code>，只能 new 它的子类。<code>static</code> 表示它不依附于外部 AQS 实例——所以同一个 Node 类可以被无数个 AQS 实例使用。</td></tr>
+<tr class="key"><td class="ln">455</td><td class="cd">volatile Node prev;       // initially attached via casTail</td><td class="an"><b>前一个节点。</b><br>① <b>入队时最先被赋值</b>（第 580 行 <code>node.setPrevRelaxed(t)</code>，或者在 acquire 里 699 行），是「我已经接上队伍了」的标记。<br>② <b>也是「我是否已经出队」的判据</b>——出队时把自己 prev 置 null（第 679 行）。所以外部想找队首的人，要看 <code>prev</code> 而不是看 <code>head</code>（见第 1144–1146 行）。<br>③ <b>取消节点时要用 CAS 改它</b>（<code>casPrev</code> 注释写着 <code>// for cleanQueue</code>）。<br>④ 倒着遍历队列（从 tail 往 head 走）靠的就是它。<br><em>注释 <code>initially attached via casTail</code> 意思：先是乐观地直接赋值（不带内存屏障），等 CAS 抢到 tail 之后才真正生效。</em></td></tr>
+<tr class="key"><td class="ln">456</td><td class="cd">volatile Node next;       // visibly nonnull when signallable</td><td class="an"><b>后一个节点。</b><br>① <b>只有唤醒时才需要它</b>：<code>signalNext(h)</code> 就是拿 <code>h.next</code> 找到下一位去 unpark。<br>② <b>由「前驱」在成功 CAS 到 tail 之后才设置</b>（第 584 行、705 行），所以它可能暂时是 null——搜索代码里到处有 <code>s == null</code> 的判断，就是这个原因。<br><em>注释 <code>visibly nonnull when signallable</code> 意思：只有当一个节点「可以被唤醒」时，它的 next 才保证非空。</em></td></tr>
+<tr class="key"><td class="ln">457</td><td class="cd">Thread waiter;            // visibly nonnull when enqueued</td><td class="an"><b>这张「小票」代表哪个线程。</b>它的唯一用途就是 <code>LockSupport.unpark(s.waiter)</code>——把那个睡着的线程叫醒。<br><b>为什么是普通字段不是 volatile？</b>注释在文档第 424–426 行解释过：对 <code>waiter</code> 的写永远被夹在其他原子操作中间（先 <code>node.waiter = current</code>，再做 CAS），所以它天然被那些原子操作的内存屏障保护，不需要自己再声明 volatile。这是很精妙的内存节省。<br><b>用完要清掉</b>：出队时 <code>node.waiter = null</code>（第 682 行），取消时也置 null（第 773 行）——<b>为了让线程对象能被垃圾回收</b>（注释第 390–393 行专门讲了这一点）。</td></tr>
+<tr class="key"><td class="ln">458</td><td class="cd">volatile int status;      // written by owner, atomic bit ops by others</td><td class="an"><b>状态位图</b>，内容见 4.2 节。<br><em>注释 <code>written by owner, atomic bit ops by others</code> 意思：<b>这个字段的所有者（节点头自己代表的那个线程）可以随便写</b>（普通赋值，比如 <code>node.status = WAITING</code>），<b>而别人只能做原子的位运算</b>（<code>getAndUnsetStatus</code>）。这是「一个人写，其他人只改位」的省开销设计。</em><br><em>为什么能这样？因为「自己」和「别人」不会同时写同一个位。</em></td></tr>
+</table>
+
+<h3>4.4 <span class="tag v">变量</span>Node 里的三个偏移量（第 480–485 行）</h3>
+
+<p>这三个是 <b>Unsafe 用的「字段门牌号」</b>，不是业务数据。</p>
+
+<table class="ly">
+<tr><td class="ln">480</td><td class="cd">private static final long STATUS</td><td class="an">准备定义 <code>status</code> 字段的内存偏移。注意它是 <code>static final long</code>——一个对象里，<code>status</code> 相对于对象起始地址的字节距离，是固定的。</td></tr>
+<tr><td class="ln">481</td><td class="cd">= U.objectFieldOffset(Node.class, "status");</td><td class="an"><b>让 JVM 告诉我 status 这个字段偏离对象头多少字节。</b>有了这个数字，<code>U.getAndBitwiseAndInt(node, STATUS, ~WAITING)</code> 才能直接对着内存地址做原子操作——绕过 Java 语法，直接和 CPU 的 CAS 指令对话。这就是 AQS 高性能的根源。</td></tr>
+<tr><td class="ln">482–483</td><td class="cd">private static final long NEXT
+    = U.objectFieldOffset(Node.class, "next");</td><td class="an"><code>next</code> 的偏移量。给 <code>casNext</code> 用（清理队列时改链接）。</td></tr>
+<tr><td class="ln">484–485</td><td class="cd">private static final long PREV
+    = U.objectFieldOffset(Node.class, "prev");</td><td class="an"><code>prev</code> 的偏移量。给 <code>casPrev</code> 用。</td></tr>
+<tr><td class="ln">486</td><td class="cd">}</td><td class="an">Node 类结束。注意这三个常量是 <code>private static</code>，且放在类体<b>最后</b>——因为 <code>U</code> 在 AQS 类的最末尾才定义（第 1845 行），Java 允许这样「先用后定义」（静态字段初始化有固定顺序保证）。</td></tr>
+</table>
+
+<h3>4.5 <span class="tag v">变量</span>三个 Node 子类（第 489–509 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">488</td><td class="cd">// Concrete classes tagged by type</td><td class="an"><em>注释直接点破了设计意图：<b>用「类型」来打标签。</b></em></td></tr>
+<tr class="key"><td class="ln">489</td><td class="cd">static final class ExclusiveNode extends Node { }</td><td class="an"><b>独占模式的节点，类体是空的。</b>为什么空？因为它存在的唯一意义就是「它的类型是 ExclusiveNode」，好让 <code>s instanceof SharedNode</code> 这种判断能区分。<br>这是很聪明的省内存手法：<b>用「对象的类」存一个 bit，比加一个 <code>boolean shared</code> 字段更省</b>——对象头里本来就存着类指针。<br>想知道「排在第一位的那个是独占还是共享」，看第 1183–1187 行的 <code>apparentlyFirstQueuedIsExclusive()</code>。</td></tr>
+<tr class="key"><td class="ln">490</td><td class="cd">static final class SharedNode extends Node { }</td><td class="an"><b>共享模式的节点。</b>共享模式（CountDownLatch、Semaphore、ReadWriteLock 的读锁）下，一个人拿到之后<b>还要顺便叫醒后面的人</b>——见第 684 行 <code>signalNextIfShared(node)</code>。<br>这就是为什么需要能区分两种节点。</td></tr>
+<tr><td class="ln">492–493</td><td class="cd">static final class ConditionNode extends Node
+    implements ForkJoinPool.ManagedBlocker {</td><td class="an"><b>条件队列用的节点。</b>比另外两种多实现了一个接口 <code>ForkJoinPool.ManagedBlocker</code>，目的是：在 ForkJoinPool 里 <code>await()</code> 时，可以让线程去干别的活而不是死等，避免线程池被活活饿死（注释第 496–500 行）。<em>这个属于高级话题，知道有这么回事就行。</em></td></tr>
+<tr class="key"><td class="ln">494</td><td class="cd">ConditionNode nextWaiter;            // link to next waiting node</td><td class="an"><b>条件队列的「下一张票」。</b><br>注意它和父类的 <code>next</code> <b>是两个完全不同的东西</b>：<br>· <code>nextWaiter</code> → 串起<b>条件队列</b>（在 <code>ConditionObject</code> 里等 signal 的人）。这个队列是被 AQS 独占持有的，所以能安全地用<b>普通单向链表</b>，不需要 CAS、不需要 volatile（注释第 414–416 行专门解释了这点）。<br>· <code>next</code> / <code>prev</code> → 串起<b>同步队列</b>（在抢锁的人）。<br>一个节点可以从条件队列「搬家」到同步队列——搬的时候 <code>nextWaiter</code> 就不用了，改用 <code>prev/next</code>。见第 1454 行 <code>enqueue(first)</code>。</td></tr>
+<tr><td class="ln">501–503</td><td class="cd">public final boolean isReleasable() {
+    return status &lt;= 1 || Thread.currentThread().isInterrupted();
+}</td><td class="an"><b>给 ForkJoinPool 用的「我能不能走了」判断。</b><br><code>status &lt;= 1</code> 什么情况下成立？<br>· <code>status == 0</code>：没人给我设过状态 → 可以走<br>· <code>status == 1</code>（只剩 WAITING 位）：说明 COND 位已经被 signal 清掉了 → 该醒了<br>· <code>status &lt; 0</code>：被 CANCELLED（最高位是 1，值为负）→ 也可以走<br>· <code>status == 3</code>（COND|WAITING）：还在等 signal → 继续堵着<br>所以 <code>status &lt;= 1</code> 这个看似奇怪的写法，其实是「COND 位没了就放行」的巧妙简化。</td></tr>
+<tr><td class="ln">505–508</td><td class="cd">public final boolean block() {
+    while (!isReleasable()) LockSupport.park();
+    return true;
+}</td><td class="an"><b>给 ForkJoinPool 用的「阻塞自己」实现。</b>循环 park 直到可放行。<br><code>LockSupport.park()</code> 无参数版本 = 永久等待，直到被 <code>unpark</code> 或者被虚假唤醒。它<b>不抛 <code>InterruptedException</code></b>，中断只是让它提前返回而已——所以外面必须自己检查中断标志。</td></tr>
+</table>
+
+<h3>4.6 <span class="tag v">变量</span>head（第 511–514 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">511–513</td><td class="cd">/**
+ * Head of the wait queue, lazily initialized.
+ */</td><td class="an"><em>注释：等待队列的头。<b>惰性初始化（lazily initialized）</b>——也就是「第一次真的有人要排队时才创建」，没有竞争时压根不创建。</em></td></tr>
+<tr class="key"><td class="ln">514</td><td class="cd">private transient volatile Node head;</td><td class="an"><b>队首引用。</b>拆开看：<br>· <code>private</code>：外面看不到，只能通过 <code>getFirstQueuedThread()</code> 之类的查询方法间接访问。<br>· <code>transient</code>：序列化时跳过。<b>为什么不序列化？</b>因为队列里装的是线程，序列化一个线程毫无意义，反序列化后队列本来就是空的。<br>· <code>volatile</code>：保证一个线程改了 head，别的线程立刻看得见；也防止指令重排。<br><b>它是「哑结点（dummy node）」的位置</b>：head 自己代表的不是排队者，而是「已经拿着锁在用的那个人」或者一个空壳。第一位真正的排队者是 <code>head.next</code>。<br><b>什么时候变</b>：<br>· 第一次有人排队 → <code>tryInitializeHead()</code>（第 566 行）创建一个空的 ExclusiveNode 当 head。<br>· 有人拿到锁 → <code>head = node</code>（第 680 行），head 往后挪一格。<br><b>为什么需要哑结点？</b>注释第 400–404 行讲了：CLH 队列天然需要一个已知的前驱来「指向」。有了哑结点，第一个真正排队的节点也有 prev 可以指，逻辑统一，不用到处判空。</td></tr>
+</table>
+
+<h3>4.7 <span class="tag v">变量</span>tail（第 516–519 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">516–518</td><td class="cd">/**
+ * Tail of the wait queue. After initialization, modified only via casTail.
+ */</td><td class="an"><em>注释：队尾。<b>初始化之后，只通过 casTail 修改。</b></em>这句话是并发安全的关键——所有想入队的人都得先 CAS 抢赢 tail，抢赢的人就获得「我是队尾」的资格。这是唯一的「入队分界点」。</td></tr>
+<tr class="key"><td class="ln">519</td><td class="cd">private transient volatile Node tail;</td><td class="an"><b>队尾引用。</b>为什么用 CAS 改？因为可能有 10 个线程同时想入队。<br><b>但有个例外</b>：第 569 行 <code>tail = h;</code> 是普通赋值。为什么能这样？因为那一行只在「刚从 null 变成 head」的那一瞬间执行，此时一定只有一个线程能 CAS 赢 head，所以 tail 的写是安全的。这是很典型的「用一个原子操作保护另一个非原子操作」。</td></tr>
+</table>
+
+<h3>4.8 <span class="tag v">变量</span>state（第 521–524 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">521–523</td><td class="cd">/**
+ * The synchronization state.
+ */</td><td class="an"><em>注释就这么一句，朴素得不像话。因为它的含义<b>完全由子类决定</b>：ReentrantLock 里是重入次数，Semaphore 里是许可证数，CountDownLatch 里是剩余计数。</em></td></tr>
+<tr class="key"><td class="ln">524</td><td class="cd">private volatile int state;</td><td class="an"><b>整个 AQS 的「核心数字」。</b><br>· <code>volatile</code>：任何线程改了它，别的线程立刻可见。<br>· <code>int</code> 就够了，因为 AQS 从来没打算表达超过 32 位的信息。Semaphore 最多 <code>Integer.MAX_VALUE</code> 张许可证，ReentrantLock 最多重入 21 亿次——都够用。<br><b>怎么改它</b>：三种方式，就在下面三行代码里（getState / setState / compareAndSetState）。<b>注意它是 private</b>，子类只能通过那三个 protected 方法访问——这是刻意的封装，防止子类乱用导致并发 bug。</td></tr>
+</table>
+
+<h3>4.9 <span class="tag v">变量</span>U / STATE / HEAD / TAIL 和那个 static 块（第 1845–1855 行）</h3>
+
+<p>这四个变量在文件最末尾。这看起来很奇怪——为什么工具放在最后？因为 Java 对 <code>static final</code> 字段有「编译期常量」的优化规则，放在后面可以避免某些前向引用问题，也让类体上半部分保持「业务可读」。</p>
+
+<table class="ly">
+<tr><td class="ln">1845</td><td class="cd">private static final Unsafe U = Unsafe.getUnsafe();</td><td class="an"><b>拿到 Unsafe 实例。</b><code>jdk.internal.misc.Unsafe</code> 是 JDK 内部的「后门工具」，能直接操作内存、执行 CPU 的原子指令。<br>这行代码在<b>类加载时执行一次</b>。整个 JVM 里 <code>Unsafe</code> 是单例。<br>文件第 42 行有 <code>import jdk.internal.misc.Unsafe;</code>。<br><em>注意：普通程序调用 <code>Unsafe.getUnsafe()</code> 会抛 <code>SecurityException</code>，只有 JDK 内部的类（通过引导类加载器加载的）才能拿到。AQS 在 java.base 里，所以有特权。</em></td></tr>
+<tr><td class="ln">1846–1847</td><td class="cd">private static final long STATE
+    = U.objectFieldOffset(AbstractQueuedSynchronizer.class, "state");</td><td class="an"><code>state</code> 字段的偏移量。这样 <code>compareAndSetState</code> 就能写出 <code>U.compareAndSetInt(this, STATE, expect, update)</code>（第 556 行）。</td></tr>
+<tr><td class="ln">1848–1849</td><td class="cd">private static final long HEAD
+    = U.objectFieldOffset(AbstractQueuedSynchronizer.class, "head");</td><td class="an"><code>head</code> 的偏移量。给第 568 行的 <code>U.compareAndSetReference(this, HEAD, null, h)</code> 用——「如果 head 还是 null 就把它换成 h」。</td></tr>
+<tr><td class="ln">1850–1851</td><td class="cd">private static final long TAIL
+    = U.objectFieldOffset(AbstractQueuedSynchronizer.class, "tail");</td><td class="an"><code>tail</code> 的偏移量。给第 562 行的 <code>casTail</code> 用。</td></tr>
+<tr><td class="ln">1853–1855</td><td class="cd">static {
+    Class&lt;?&gt; ensureLoaded = LockSupport.class;
+}</td><td class="an"><b>一个看起来毫无作用的静态初始化块</b>——只是读一下 <code>LockSupport.class</code>，赋给一个没人用的局部变量。<br><b>它在干什么？</b>「确保 LockSupport 已被加载」。<br>AQS 大量使用 <code>LockSupport.park/unpark</code>，而 park/unpark 依赖 JVM 内部的 Parker 对象。如果 LockSupport 在某个非常早的时机（比如 VM 还在引导）才第一次被加载，可能出问题。这个空操作块<b>强制在 AQS 类加载时就完成 LockSupport 的加载</b>。<br>这是典型的「为了初始化顺序而写的代码」，编译器会把它优化掉，但初始化副作用保留了。</td></tr>
+</table>
+
+<div class="note">
+<span class="lb">补充：从父类继承来的那个变量</span>
+<code>AbstractOwnableSynchronizer</code>（第 305 行 <code>extends</code> 的那个）只有一个字段：
+<pre style="margin:8px 0"><code>private transient Thread exclusiveOwnerThread;
+
+protected final void setExclusiveOwnerThread(Thread thread) { ... }
+protected final Thread getExclusiveOwnerThread() { ... }</code></pre>
+<b>它记录「谁拿着独占锁」。</b>为什么 AQS 自己不存，要放在父类里？因为「共享模式」压根不需要它（谁都能拿，不存在唯一主人）。放到父类，是历史原因 + 让独占子类少一层间接。<br>
+ReentrantLock 靠它判断重入：<code>if (getExclusiveOwnerThread() == current) state++;</code>
+</div>
+<h2 id="s5"><span class="num">05</span>Node 的 6 个原子小工具（第 460–478 行）</h2>
+
+<p>这 6 个方法是 AQS 的「螺丝刀」。它们被 <code>static final</code> 修饰——不能被重写，保证行为一致。</p>
+
+<p>先说清楚 <code>U.xxx</code> 是什么。AQS 用的是 <code>jdk.internal.misc.Unsafe</code>（不是那个被废弃的 <code>sun.misc.Unsafe</code>），它的 <code>o</code> 和 <code>offset</code> 参数含义是：<b>「在 o 这个对象里，偏移 offset 字节的那个位置」</b>。所以 <code>U.putInt(node, STATUS, 0)</code> 就是「把 node 对象里 STATUS 那个位置写成 0」。</p>
+
+<h3>5.1 casPrev —— 用 CAS 改 prev（只在清队列时用）</h3>
+<table class="ly">
+<tr><td class="ln">461</td><td class="cd">final boolean casPrev(Node c, Node v) {  // for cleanQueue</td><td class="an"><code>c</code> = compare（期望的旧值），<code>v</code> = value（要写的新值）。注释说明<b>它只被 <code>cleanQueue</code> 用</b>（第 741 行）。</td></tr>
+<tr class="key"><td class="ln">462</td><td class="cd">return U.weakCompareAndSetReference(this, PREV, c, v);</td><td class="an"><b>「如果我的 prev 还是 c，就把它换成 v，返回是否成功」。</b><br>· <code>weakCompareAndSetReference</code> 的 <code>weak</code> 意思是<b>允许虚假失败</b>（可能有别的线程临时改过又改回来，导致它认为失败）。这比强版本更快，代价是调用者必须放在循环里重试。<br>· <code>Reference</code> 后缀表示操作的是对象引用而不是数字。<br>· 为什么用 <code>weak</code> 而不是强版本？<b>这是自旋 CAS 场景的标准做法</b>——反正外层有 <code>for(;;)</code>，失败了再来一次就是。</td></tr>
+</table>
+
+<h3>5.2 casNext —— 用 CAS 改 next（同样只在清队列时用）</h3>
+<table class="ly">
+<tr><td class="ln">464–465</td><td class="cd">final boolean casNext(Node c, Node v) {  // for cleanQueue
+    return U.weakCompareAndSetReference(this, NEXT, c, v);</td><td class="an">和 <code>casPrev</code> 一模一样的结构，只是改 <code>next</code>。用在哪？第 743 行和第 751 行——<b>取消自己时，帮忙把前驱的 next 指对</b>（「帮别人擦屁股」的协作式清理）。</td></tr>
+</table>
+
+<h3>5.3 getAndUnsetStatus —— 清掉某些状态位（唤醒时用）</h3>
+<table class="ly">
+<tr><td class="ln">467–468</td><td class="cd">final int getAndUnsetStatus(int v) {     // for signalling
+    return U.getAndBitwiseAndInt(this, STATUS, ~v);
+}</td><td class="an">方法名直译是「拿到并取消状态」。<br><b>真正干活的是 <code>U.getAndBitwiseAndInt(o, offset, mask)</code></b>，它的语义是：返回旧值，同时把字段写成 <code>旧值 &amp; mask</code>。<br><code>~v</code> 是按位取反：如果 <code>v = WAITING = 0001</code>，那 <code>~v = 111...1110</code>。<br><code>旧值 &amp; 111...1110</code> 的效果就是<b>把第 0 位清成 0，其他位原样保留</b>。<br><br><b>为什么这个操作这么重要？</b>因为它解决了「park 竞态」：<br>· 唤醒者调用 <code>getAndUnsetStatus(WAITING)</code>，把「我要被唤醒」这个标记<b>原子地</b>清掉。<br>· 睡觉的人流程是：① 先把自己的 status 设成 WAITING ② 再检查一遍 ③ 才去 park。<br>· 如果唤醒者在你 ①②③ 之间进来了，它会清掉 WAITING → 你在第 ② 步发现 WAITING 没了 → 你就不会 park，直接回去重试。<br>· <b>结果：不可能出现「已经被唤醒了却还在睡」的情况。</b>这个技巧在并发领域叫 <b>Dekker 式算法</b>（注释第 344–348 行明确说了 <code>Dekker-like scheme</code>）。</td></tr>
+</table>
+
+<h3>5.4 setPrevRelaxed —— 不带屏障地设 prev · setStatusRelaxed —— 不带屏障地设 status</h3>
+<table class="ly">
+<tr><td class="ln">470–471</td><td class="cd">final void setPrevRelaxed(Node p) {      // for off-queue assignment
+    U.putReference(this, PREV, p);
+}</td><td class="an"><code>putReference</code> = 普通写（Plain 模式），<b>不加任何内存屏障</b>，所以方法名带 <code>Relaxed</code>。<br>注释 <code>for off-queue assignment</code> = 「给<b>还没正式入队</b>的赋值用」。<br>用在哪？第 580 行 <code>node.setPrevRelaxed(t)</code> 和 acquire 里第 699 / 703 行。<br><b>为什么这里可以不加屏障？</b>因为此时这个节点<b>还没有人能看到它</b>（tail 还没指向它），所以不需要让别人「立刻看见」。真正让它可见的是紧接着的 <code>casTail</code>——那个 CAS 自带内存屏障，会把前面所有写都刷出去。这是非常经典的「把屏障开销集中到一次 CAS 上」的优化。</td></tr>
+<tr><td class="ln">473–474</td><td class="cd">final void setStatusRelaxed(int s) {      // for off-queue assignment
+    U.putInt(this, STATUS, s);
+}</td><td class="an">同上，不带屏障地整体写 <code>status</code>。用在第 1504 行 <code>node.setStatusRelaxed(COND | WAITING)</code>——<code>await()</code> 时把自己标记为「在条件队列里等」。此时这个节点也还没进同步队列，同样不需要屏障。</td></tr>
+</table>
+
+<h3>5.5 clearStatus —— 用最弱语义把 status 清零</h3>
+<table class="ly">
+<tr><td class="ln">476–477</td><td class="cd">final void clearStatus() {               // for reducing unneeded signals
+    U.putIntOpaque(this, STATUS, 0);
+}</td><td class="an"><code>putIntOpaque</code> 比 <code>putInt</code> 更强的名字其实可能是「更弱」的屏障语义（<code>Opaque</code> 在 JMM 里是「保证不重排但允许延迟可见」），总之是<b>最省开销的写</b>。<br>注释 <code>for reducing unneeded signals</code> = 「减少不必要的唤醒」。<br>用在哪？<br>· 第 720 行（acquire 里 park 醒来后）<br>· 第 1588 行（<code>awaitUninterruptibly</code> 里）<br>· 第 1633 / 1674 / 1716 / 1759 行（各种 await 里）<br><b>它的作用</b>：把 <code>status</code> 归零，让下一次需要唤醒时 <code>signalNext</code> 里的 <code>s.status != 0</code> 判断能正常工作（status 为 0 说明「这个人此刻不需要被唤醒」，跳过它，省一次没意义的 unpark）。</td></tr>
+</table>
+
+<h2 id="s6"><span class="num">06</span>入队三件套</h2>
+
+<h3>6.1 casTail —— 唯一的入队闸门（第 561–563 行）</h3>
+<table class="ly">
+<tr><td class="ln">559</td><td class="cd">// Queuing utilities</td><td class="an"><em>分区注释：下面是「队列工具」。</em></td></tr>
+<tr><td class="ln">561</td><td class="cd">private boolean casTail(Node c, Node v) {</td><td class="an">私有方法。参数 <code>c</code> = 我以为的旧队尾，<code>v</code> = 我要挂上去的新节点。</td></tr>
+<tr class="key"><td class="ln">562</td><td class="cd">return U.compareAndSetReference(this, TAIL, c, v);</td><td class="an"><b>「如果 tail 还是 c，就把 tail 换成 v」。</b>注意这里用的是<b>强版本</b> <code>compareAndSetReference</code>（没有 <code>weak</code>）——因为入队是<b>一次性动作，不允许虚假失败</b>。抢赢了我就正式入队（成为新的队尾），抢输了（返回 false）说明别人抢先了，我得重新读 tail 再来。<br>这就是注释第 337–339 行说的：<b>入队只需要对 tail 做一次原子操作，所以存在一个清晰的「未入队 → 已入队」分界点。</b></td></tr>
+</table>
+
+<h3>6.2 tryInitializeHead —— 创建哑结点（第 565–570 行）</h3>
+<table class="ly">
+<tr><td class="ln">565</td><td class="cd">/** tries once to CAS a new dummy node for head */</td><td class="an"><em>注释：<b>尝试一次</b>，用 CAS 给 head 放一个新的哑结点。</em>“tries once” 说明这个方法是「尽力而为」，调用者需要自己在循环里重试。</td></tr>
+<tr><td class="ln">566</td><td class="cd">private void tryInitializeHead() {</td><td class="an">无返回值，因为失败也无所谓——</td></tr>
+<tr class="key"><td class="ln">567</td><td class="cd">Node h = new ExclusiveNode();</td><td class="an"><b>造一个空白的独占节点当哨兵。</b>它身上 <code>waiter = null</code>、<code>status = 0</code>、<code>prev = next = null</code>。它不代表任何线程，纯粹是队列的「锚点」。</td></tr>
+<tr class="key"><td class="ln">568</td><td class="cd">if (U.compareAndSetReference(this, HEAD, null, h))</td><td class="an"><b>「如果 head 还是 null，就换成 h」。</b>为什么要 CAS 而不是直接判断？因为可能有 5 个线程同时第一次想入队，都能看到 <code>head == null</code>，都能 <code>new</code> 出一个自己的哑结点。CAS 保证<b>只有一个人能装上去</b>，其他四个返回 false、把自己那个节点扔掉——</td></tr>
+<tr class="key"><td class="ln">569</td><td class="cd">tail = h;</td><td class="an">——然后由<b>赢的那个</b>顺手把 tail 也设成同一个节点（队列此时只有一个哑结点，head 和 tail 指向同一个）。<br><b>为什么这里 <code>tail = h</code> 可以不用 CAS？</b>因为能走到这一行，就说明刚才那个 CAS 是我赢的，此刻没有别人在改 head。而 tail 本来必须是 null（<code>head == null</code> 就意味着队列从未初始化，tail 也必然是 null），所以直接赋值安全。<br>这就是「用一个原子操作（CAS head）保护一个非原子写（tail = h）」的例子。</td></tr>
+<tr><td class="ln">570</td><td class="cd">}</td><td class="an">结束。注意如果 CAS 失败，<code>tail = h</code> 就<b>不执行</b>了——因为它在 <code>if</code> 里面。赢家负责设置 tail，输家的 <code>h</code> 直接被垃圾回收。</td></tr>
+</table>
+
+<h3>6.3 enqueue —— 入队（第 572–591 行）</h3>
+<table class="ly">
+<tr><td class="ln">572–574</td><td class="cd">/**
+ * Enqueues the node unless null. (Currently used only for
+ * ConditionNodes; other cases are interleaved with acquires.)
+ */</td><td class="an"><em>重点注释：<b>「目前只给 ConditionNode 用；其他情况的入队都穿插在 acquire 里面了」。</b></em><br>这句话解释了为什么这个看起来很通用的入队方法，实际上只有一处调用（第 1454 行 <code>doSignal</code> 里）。<b>普通加锁的人不走这个方法</b>，他们走 <code>acquire</code> 里内联的那段入队代码（第 696–705 行）。为什么？<b>为了性能</b>——把入队逻辑内联到主循环里，省一次方法调用，还能让编译器更好优化。</td></tr>
+<tr><td class="ln">576</td><td class="cd">final void enqueue(Node node) {</td><td class="an">包级私有（没有修饰符）。</td></tr>
+<tr><td class="ln">577</td><td class="cd">if (node != null) {</td><td class="an">防空判断，和注释「unless null」对应。</td></tr>
+<tr><td class="ln">578</td><td class="cd">for (;;) {</td><td class="an"><b>CAS 循环</b>（等价于 <code>while(true)</code>）。因为 CAS 可能失败，必须无限重试直到成功。</td></tr>
+<tr><td class="ln">579</td><td class="cd">Node t = tail;</td><td class="an">读当前队尾。<b>注意：这里读到的 t 可能马上就过期了</b>（别人可能刚好也在入队），所以说 t 是「我<b>以为</b>的队尾」。</td></tr>
+<tr class="key"><td class="ln">580</td><td class="cd">node.setPrevRelaxed(t);        // avoid unnecessary fence</td><td class="an"><b>先把新节点的 prev 指向 t。</b>注释 <code>avoid unnecessary fence</code> = <b>「这样就不用多余的内存屏障」</b>。<br>为什么可以不用屏障？因为此刻 <code>node</code> 还没被挂进队列，<b>没有任何其他线程能看到它</b>。等会儿成功的 CAS 会自带屏障，把这次写也一并「发布」出去。</td></tr>
+<tr><td class="ln">581</td><td class="cd">if (t == null)                 // initialize</td><td class="an">队列还没初始化（tail 是 null）→</td></tr>
+<tr><td class="ln">582</td><td class="cd">tryInitializeHead();</td><td class="an">创建哑结点。之后 <code>continue</code>（其实是循环自然回到顶部）重新读 tail。<b>注意这里没有 return，也没有 break</b>——所以会重试。</td></tr>
+<tr class="key"><td class="ln">583</td><td class="cd">else if (casTail(t, node)) {</td><td class="an"><b>关键一步：抢队尾。</b>「如果 tail 还是我读到的那个 t，就把它换成我」。<br>赢了 → 我正式成为队尾，进入 <code>{}</code>；输了 → 返回 false，跳过整个 <code>{}</code>，循环回到第 579 行重新读 tail 再来一次。</td></tr>
+<tr class="key"><td class="ln">584</td><td class="cd">t.next = node;</td><td class="an"><b>让前驱指向我。</b>注意这是<b>普通赋值</b>，不是 CAS——而 <code>next</code> 字段是 volatile 的，所以这行本身就是一个「发布」动作。<br><b>为什么由我来写前驱的 next，而不是前驱自己写？</b>因为只有我知道自己已经 CAS 成功了。<b>为什么普通赋值就够？</b>因为每个节点的 <code>next</code> 只有「它的前驱」会写，不存在竞争（除了 cancel 场景，那里用 <code>casNext</code>）。<br><em>注释第 339–343 行说得很清楚：即使 next 的写入非原子，也足以保证被阻塞的线程能被前驱唤醒。</em></td></tr>
+<tr class="key"><td class="ln">585</td><td class="cd">if (t.status &lt; 0)          // wake up to clean link</td><td class="an"><b>如果我的前驱已经取消了（status &lt; 0），就把它叫醒去清理。</b><br>为什么要叫醒一个已经取消的人？因为取消的人（<code>cancelAcquire</code>）会去跑 <code>cleanQueue()</code> 把队伍接好。但这个「搬家」动作可能发生在它取消<b>之前</b>，导致它<b>没看到</b>有新人排在它后面。所以这里补一声「喂，你后面来人了，快清理一下」。<br><em>注释 <code>wake up to clean link</code> = 唤醒它来修链接。</em></td></tr>
+<tr><td class="ln">586</td><td class="cd">LockSupport.unpark(node.waiter);</td><td class="an">叫醒那个取消了的线程。<code>node.waiter</code> 就是刚入队的这个节点代表的线程。</td></tr>
+<tr><td class="ln">587</td><td class="cd">break;</td><td class="an">入队完成，跳出 CAS 循环。</td></tr>
+<tr><td class="ln">588–591</td><td class="cd">}
+}
+}</td><td class="an">逐层收尾：<code>for</code> → <code>if (node != null)</code> → 方法。</td></tr>
+</table>
+
+<h3>6.4 isEnqueued —— 我还在队列里吗（第 593–599 行）</h3>
+<table class="ly">
+<tr><td class="ln">593</td><td class="cd">/** Returns true if node is found in traversal from tail */</td><td class="an"><em>注释：<b>从 tail 开始遍历，能找到就返回 true。</b></em>注意方向——<b>从队尾往队首找</b>，不是从 head 往 tail 找。为什么？因为 <code>next</code> 可能暂时是 null（第 456 行讲过），而 <code>prev</code> 从 tail 出发是可靠的（注释第 396–398 行解释了这点）。</td></tr>
+<tr><td class="ln">594</td><td class="cd">final boolean isEnqueued(Node node) {</td><td class="an">包级私有。</td></tr>
+<tr><td class="ln">595</td><td class="cd">for (Node t = tail; t != null; t = t.prev)</td><td class="an">从队尾开始，一步步往队首走（<code>t = t.prev</code>）。<code>t != null</code> 是终止条件——走到头（哑结点的 prev 是 null）就停。</td></tr>
+<tr><td class="ln">596–597</td><td class="cd">if (t == node)
+    return true;</td><td class="an">找到目标节点，返回 true。</td></tr>
+<tr><td class="ln">598–599</td><td class="cd">return false;
+}</td><td class="an">走完没找到，返回 false。<br><b>谁调用它？</b>第 1527 行 <code>canReacquire(node)</code>：<code>await()</code> 时判断「我这个被 signal 的节点是否真的已经搬进同步队列了」。<br><b>注意这行的缩进</b>：<code>if</code> 和 <code>for</code> 缩进一样（第 595–597 行），这在视觉上很别扭但语法完全正确——因为 <code>for</code> 后面没有 <code>{}</code>，它的语句体就是那个 <code>if</code>。这是全文件最难读的一段，作者罕见地没用花括号。</td></tr>
+</table>
+
+<h2 id="s7"><span class="num">07</span>唤醒：signalNext / signalNextIfShared</h2>
+
+<p>这两个 <b>只有 7 行</b>的方法，是「解锁」的全部内容。所有 <code>release</code>、<code>countDown</code>、<code>semaphore.release()</code> 最终都走到这里。</p>
+
+<h3>7.1 signalNext —— 叫醒下一位（第 601–613 行）</h3>
+<table class="ly">
+<tr><td class="ln">601–606</td><td class="cd">/**
+ * Wakes up the successor of given node, if one exists, and unsets its
+ * WAITING status to avoid park race. This may fail to wake up an
+ * eligible thread when one or more have been cancelled, but
+ * cancelAcquire ensures liveness.
+ */</td><td class="an"><em>注释有三层信息，全都重要：<br><b>①「唤醒给定节点的后继，如果存在的话」</b>——它叫的是 <b>h.next</b>，不是 h 自己。<br><b>②「并清掉它的 WAITING 状态以避免 park 竞态」</b>——这就是 Dekker 技巧。<br><b>③「当有人被取消时，这个唤醒可能『漏掉』一个本该被唤醒的线程，但 cancelAcquire 保证了活性」</b>——这是一个<b>刻意的、被记录下来的「不完美」</b>。作者承认这个算法有遗漏窗口，但有兜底机制。这种坦诚在 JDK 源码里很常见。</em></td></tr>
+<tr><td class="ln">607</td><td class="cd">private static void signalNext(Node h) {</td><td class="an"><b>static</b> 方法——它不需要知道是哪个 AQS 实例，只需要一个节点头。<code>h</code> 通常是 <code>head</code>（解锁时传的就是 head）。</td></tr>
+<tr><td class="ln">608</td><td class="cd">Node s;</td><td class="an">提前声明局部变量。<b>为什么声明在外面？</b>因为要在 <code>if</code> 的条件里赋值、在 <code>if</code> 的体里使用。这是 C 语言风格的写法，JDK 并发包（尤其是 Doug Lea 的代码）到处都是。</td></tr>
+<tr class="key"><td class="ln">609</td><td class="cd">if (h != null &amp;&amp; (s = h.next) != null &amp;&amp; s.status != 0) {</td><td class="an"><b>三个条件，缺一不可：</b><br><b>1) <code>h != null</code></b>：队列可能压根还没建（比如没人竞争过）。<br><b>2) <code>(s = h.next) != null</code></b>：必须真的有人排在我后面。这里顺手把 <code>h.next</code> 赋给 <code>s</code>。<br>　<em>为什么 next 会是 null？因为入队分两步：先 CAS tail，再写 <code>t.next = node</code>（第 583–584 行）。这两个动作之间有一个极短窗口，此时 tail 已经是新节点，但前驱的 next 还没写。所以「有人排队」不等于「head.next 非空」。</em><br><b>3) <code>s.status != 0</code></b>：下一位<b>确实需要被唤醒</b>。<br>　如果 <code>status == 0</code>，说明：要么它已经拿到锁走了、要么它正在「检查完准备 park 但还没 park」的路上。两种情况都不该 unpark。<b>这就是省掉无意义系统调用的关键判断。</b></td></tr>
+<tr class="key"><td class="ln">610</td><td class="cd">s.getAndUnsetStatus(WAITING);</td><td class="an"><b>原子的「清 WAITING 位」。</b>这一步和下面那句 unpark 的顺序<b>绝对不能换</b>：<br>先清位 → 如果对方此刻正在「设好 WAITING 但还没 park」，它紧接着的检查会看到 WAITING 没了 → 它就不 park 了 → 我们后面那个 unpark <b>变成「喂空号」</b>（但没关系，unpark 一个没睡的线程会让它下一次 park 立刻返回，只是许可被消耗掉）。<br>反过来如果先 unpark 再清位 → 对方可能「被唤醒 → 回到循环 → 重新设 WAITING → 再次 park」，然后我的清位动作把它的新 WAITING 也清掉 → <b>它永远醒不来了</b>。<br>所以顺序是先清位、后 unpark。这是整份代码里最需要小心的一处顺序。</td></tr>
+<tr class="key"><td class="ln">611</td><td class="cd">LockSupport.unpark(s.waiter);</td><td class="an"><b>真正把线程从内核挂起态里拉出来。</b><br><code>LockSupport.unpark(Thread)</code> 是一个 native 方法，会给目标线程发一个「许可（permit）」。<br><b>关键特性：许可最多只有一个，而且可以预支。</b>如果目标线程还没睡，许可会先存着，它下次 <code>park()</code> 时立刻返回、不阻塞。这就避免了「唤醒丢失」。<br>这也是为什么 <code>getAndUnsetStatus</code> + <code>unpark</code> 这个组合是安全的。</td></tr>
+<tr><td class="ln">612–613</td><td class="cd">}
+}</td><td class="an">结束。<b>注意：如果没有后继、或后继不需要唤醒，这里什么都不做。</b>那被阻塞的人怎么办？——由「谁取消谁负责」的 <code>cleanQueue</code> 兜底，以及后继自己在极端情况下被超时/中断唤醒。</td></tr>
+</table>
+
+<h3>7.2 signalNextIfShared —— 共享模式也要叫下一位（第 615–623 行）</h3>
+<table class="ly">
+<tr><td class="ln">615</td><td class="cd">/** Wakes up the given node if in shared mode */</td><td class="an"><em>注释：如果给定节点是共享模式，就唤醒它。</em></td></tr>
+<tr><td class="ln">616–619</td><td class="cd">private static void signalNextIfShared(Node h) {
+    Node s;
+    if (h != null &amp;&amp; (s = h.next) != null &amp;&amp;
+        (s instanceof SharedNode) &amp;&amp; s.status != 0) {</td><td class="an">和 <code>signalNext</code> 逐字一样，只多了一个条件 <b><code>s instanceof SharedNode</code></b>。<br><b>为什么共享模式要「顺便」叫下一位？</b><br>因为共享模式下，锁是可以<b>多个人同时持有</b>的（比如读锁、Semaphore）。如果 A 拿到了许可，那么排在他后面的 B 很可能也能拿到（还有余量）。<b>不顺手叫一声，B 会一直睡到有人 unlock 为止，白白浪费并发度。</b><br>这就是「<b>传播（PROPAGATE）</b>」概念在新版里的实现方式——老版用一个 <code>PROPAGATE</code> 状态位绕来绕去，新版直接「叫醒下一个看看它能不能也拿到」，简单得多。<br>注释第 406–411 行解释了：传统的 <code>tryAcquireShared</code> 返回值可以表示「还能放行几个人」，但大多数实现忽略它，直接叫醒下一个让它自己试，更高效。</td></tr>
+<tr><td class="ln">620–622</td><td class="cd">s.getAndUnsetStatus(WAITING);
+    LockSupport.unpark(s.waiter);
+}</td><td class="an">和 <code>signalNext</code> 完全相同的两步：先清 WAITING 位，再 unpark。</td></tr>
+</table>
+
+<h3>7.3 谁调用它们？一张对照表</h3>
+<table class="t">
+<tr><th style="width:32%">谁在调</th><th style="width:24%">调哪个</th><th>为什么</th></tr>
+<tr><td class="mono">release(arg) 第 1008 行</td><td class="mono">signalNext(head)</td><td>独占锁放开了，队首的下一位可以来抢</td></tr>
+<tr><td class="mono">releaseShared(arg) 第 1095 行</td><td class="mono">signalNext(head)</td><td>共享放开了，叫醒下一位（由它自己判断能不能拿到）</td></tr>
+<tr><td class="mono">acquire 第 684 行</td><td class="mono">signalNextIfShared(node)</td><td>我拿到共享锁了，顺手看看后面那位共享的能不能也拿</td></tr>
+<tr><td class="mono">cleanQueue 第 745 / 753 行</td><td class="mono">signalNext(p)</td><td>我把取消的人摘掉了，后面那位「变成第一」了，得叫醒它</td></tr>
+</table>
+
+<h2 id="s8"><span class="num">08</span>▶ 主方法 acquire 逐行精读（第 625–726 行）</h2>
+
+<div class="note">
+<span class="lb">这是全文最重要的一段，也是最难的一段</span>
+它只有 <b>90 行</b>，但承担了：独占/共享、可中断/不可中断、限时/不限时、入队、自旋、park、取消、唤醒传播 —— <b>全部逻辑</b>。<br>
+<b>建议的读法：</b>先看 7 步总览（下面），再回头逐行看。看不懂某一行时，回到总览找它在哪一步。
+</div>
+
+<h3>8.1 先看参数（第 636–637 行）</h3>
+<table class="ly">
+<tr><td class="ln">636–637</td><td class="cd">final int acquire(Node node, int arg, boolean shared,
+                  boolean interruptible, boolean timed, long time) {</td><td class="an"><b>6 个参数，一个一个来：</b><br><b>① <code>Node node</code></b> —— 通常传 <code>null</code>（表示「我自己去 new 一个」）。<b>唯一非 null 的场景</b>是 <code>ConditionObject</code> 里：「我在条件队列已经有一个节点了，复用它」（第 1589/1634/1675/1717/1760 行）。这个区别解释了代码里所有 <code>node == null</code> 的判断。<br><b>② <code>int arg</code></b> —— 传给子类钩子的参数。CountDownLatch 传 1，Semaphore 传许可证数。AQS 自己完全不解释它，原样转给 <code>tryAcquire(arg)</code>。<br><b>③ <code>boolean shared</code></b> —— 共享模式吗？决定 new 哪种节点、调哪个钩子、要不要传播唤醒。<br><b>④ <code>boolean interruptible</code></b> —— 被中断时「抛异常」还是「默默把中断标志再设回去」？<code>true</code> = 抛 <code>InterruptedException</code>；<code>false</code> = 不抛，但会恢复中断状态。<br><b>⑤ <code>boolean timed</code></b> —— 要不要限时。<br><b>⑥ <code>long time</code></b> —— 限时的截止时刻（绝对时间，单位纳秒，<code>System.nanoTime()</code> 的坐标系）。</td></tr>
+</table>
+
+<h3>8.2 再看 4 个局部变量（第 638–641 行）</h3>
+<table class="ly">
+<tr><td class="ln">638</td><td class="cd">Thread current = Thread.currentThread();</td><td class="an">拿到当前线程对象。<b>为什么提前拿一次？</b>因为后面要在好几个地方用它（设 waiter、恢复中断、取消时判断），提前取一次省得重复调用 native 方法。</td></tr>
+<tr class="key"><td class="ln">639</td><td class="cd">byte spins = 0, postSpins = 0;   // retries upon unpark of first thread</td><td class="an"><b>两个计数器，用 <code>byte</code> 而不是 <code>int</code>——这是刻意的内存/寄存器优化。</b><br>注释说它们是「<b>被唤醒后重试的次数</b>」。<br>· <code>spins</code>：当前还剩几次「纯自旋」机会。<br>· <code>postSpins</code>：本次唤醒该分配多少次自旋（<b>每次被唤醒就翻倍</b>，见第 713 行）。<br><b>为什么需要它？</b>避免「不公平的反复失败」：一个刚被唤醒的队首线程，可能还没来得及跑，就被新来的「插队者（barge）」又抢走了锁，然后它又得睡。如果每次都这样，它就永远拿不到（饥饿）。<b>给它几次先自旋的机会</b>，让它有机会赢。翻倍递增是因为「如果一开始没赢，说明竞争很激烈，多给点机会」。<br><b>为什么是 byte？</b>因为 8 位就够（注释第 384 行说最多到 256）。</td></tr>
+<tr><td class="ln">640</td><td class="cd">boolean interrupted = false, first = false;</td><td class="an">· <code>interrupted</code>：我在等待期间被中断过吗？<b>不是立刻抛异常</b>，而是先记下来，等拿到锁之后再决定怎么处理（这样能保证「拿到了锁就一定得释放」，避免锁泄漏）。<br>· <code>first</code>：<b>我现在是队首（有资格拿锁）吗？</b>这决定了要不要去尝试 <code>tryAcquire</code>，以及拿到之后要不要动 head。</td></tr>
+<tr><td class="ln">641</td><td class="cd">Node pred = null;                // predecessor of node when enqueued</td><td class="an">前驱节点。<em>注释：入队后 node 的前一个节点。</em><br><b>它有两个用途</b>：① 判断我是不是第一（<code>head == pred</code>）；② 拿到锁后要 <code>pred.next = null</code> 来断开链接帮 GC。</td></tr>
+</table>
+
+<h3>8.3 作者自己给的「7 步循环」导览（第 643–653 行）</h3>
+<table class="ly">
+<tr><td class="ln">643–653</td><td class="cd">/*
+ * Repeatedly:
+ *  Check if node now first
+ *    if so, ensure head stable, else ensure valid predecessor
+ *  if node is first or not yet enqueued, try acquiring
+ *  else if node not yet created, create it
+ *  else if not yet enqueued, try once to enqueue
+ *  else if woken from park, retry (up to postSpins times)
+ *  else if WAITING status not set, set and retry
+ *  else park and clear WAITING status, and check cancellation
+ */</td><td class="an"><b>把这段翻译成人话，循环每一圈依次做：</b><br><b>第 1 步（656–665 行）</b> 我现在是队首了吗？如果是，先等 head 稳定下来；如果我的前驱取消了，先清理队列。<br><b>第 2 步（666–690 行）</b> 如果「我是队首」或者「我还没入队」→ 试着拿锁。拿到了就走人。<br><b>第 3 步（691–695 行）</b> 还没创建节点？创建它。<br><b>第 4 步（696–705 行）</b> 有节点但还没入队？试着入队一次。<br><b>第 5 步（706–708 行）</b> 我是队首、而且自旋额度还没用完？原地空转一下再试。<br><b>第 6 步（709–710 行）</b> 我还没标记 WAITING？先标记上（这样别人才能叫醒我），然后回去再试一次。<br><b>第 7 步（711–723 行）</b> 以上都不适用 → 真的去 park 睡觉。醒了之后清掉状态、检查中断。<br><br><b>这个循环的妙处：每一圈只推进一步，绝不一口气做完。</b>每一步之后都重新判断——因为并发环境下，一步做完，世界已经变了。</td></tr>
+</table>
+
+<h3>8.4 第 1 步：检查队首 / 检查前驱（第 655–665 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">655</td><td class="cd">for (;;) {</td><td class="an">无限循环本体。</td></tr>
+<tr class="key"><td class="ln">656</td><td class="cd">if (!first &amp;&amp; (pred = (node == null) ? null : node.prev) != null &amp;&amp;</td><td class="an"><b>这一行塞了 3 个条件，逐个拆：</b><br><b>① <code>!first</code></b>：我已经确认是队首了，就不用重复算。<br><b>② <code>(pred = (node == null) ? null : node.prev) != null</code></b>：先把 node.prev 读给 pred，再看它非不非空。如果 <code>node == null</code>（我还没入队），pred 就是 null。<b>pred == null 意味着「我还没入队」</b>——因为入队时一定会写 prev。<br><b>③ 下一行的 <code>!(first = (head == pred))</code></b>：顺手判断「head 是不是就是我的前驱」。是的话 <code>first</code> 被置为 true，整个 <code>&amp;&amp;</code> 因为取反变成 false → <b>跳过这个 if 块</b>（顺便first也更新好了）。<br><b>总结：只有当「我不是队首」且「我已经入队」且「我的前驱不是 head」时，才进这个块。</b></td></tr>
+<tr><td class="ln">657</td><td class="cd">!(first = (head == pred))) {</td><td class="an">见上。这个「在条件里赋值」的写法很烧脑，但能省一次判断。<b>读法：<code>!(first = (head == pred))</code> 等价于「如果 head == pred，就把 first 设为 true，并且这里为 false」。</b></td></tr>
+<tr class="key"><td class="ln">658–660</td><td class="cd">if (pred.status &lt; 0) {
+    cleanQueue();           // predecessor cancelled
+    continue;
+}</td><td class="an"><b>我的前驱已经取消了（status &lt; 0）→ 去清理队列，然后重新开始。</b><br>为什么必须清理？因为如果前驱取消了却不摘掉，<b>唤醒链条就断了</b>——前驱的 <code>next</code> 指向我，但它已经不会再去 <code>signalNext</code> 了。所以必须把它摘出来，让我的新前驱（前驱的前驱）能正确指向我。<br><code>continue</code> 回到循环顶部，重新评估「我现在是不是队首了」。</td></tr>
+<tr class="key"><td class="ln">661–664</td><td class="cd">else if (pred.prev == null) {
+    Thread.onSpinWait();    // ensure serialization
+    continue;
+}</td><td class="an"><b>前驱的 prev 是 null → 说明前驱正在「出队」的过程中，等它一下。</b><br>回忆第 679 行：出队时会先 <code>node.prev = null</code>，再把 <code>head = node</code>。所以「前驱.prev == null」说明前驱正在做这两步之间。<br><b>为什么要等？</b>因为注释说 <code>ensure serialization</code>——AQS 要求「置空 prev」和「更新 head」有严格的先后可见顺序。如果不自旋等待，可能我会看到「前驱已经置空了 prev，但 head 还没更新到我前驱」的矛盾状态。<br><code>Thread.onSpinWait()</code> 是 Java 9 引入的：在自旋循环里调用它，会告诉 CPU「我在忙等」，让 x86 发 <code>PAUSE</code> 指令，减少功耗和流水线冲刷。比裸写 <code>while(cond);</code> 更友好。</td></tr>
+<tr><td class="ln">665</td><td class="cd">}</td><td class="an">第 1 步结束。</td></tr>
+</table>
+
+<h3>8.5 第 2 步：尝试拿锁（第 666–690 行）</h3>
+
+<table class="ly">
+<tr class="key"><td class="ln">666</td><td class="cd">if (first || pred == null) {</td><td class="an"><b>两个条件任一成立就尝试拿锁：</b><br>· <code>first</code>：我是队首，名正言顺该我拿。<br>· <code>pred == null</code>：<b>我还没入队</b>。这个条件非常关键，它实现了「<b>插队（barging）</b>」——刚来的线程先试试运气，万一人人都拿到锁走了、队列空了，它就直接拿到，根本不用排队。<br><b>注释第 377–388 行专门解释了为什么允许插队：为了吞吐量。</b>严格 FIFO 会让每次唤醒都产生上下文切换，慢得多。代价是「不公平」——可能有人老是输。<b>这正是公平锁和非公平锁的分界线：公平锁在子类的 <code>tryAcquire</code> 里加 <code>hasQueuedPredecessors()</code> 检查，阻止插队；非公平锁不加，允许插队。</b></td></tr>
+<tr><td class="ln">667</td><td class="cd">boolean acquired;</td><td class="an">准备记录结果。声明在外面是因为 <code>try</code> 块里赋值、<code>try</code> 块外使用。</td></tr>
+<tr><td class="ln">668</td><td class="cd">try {</td><td class="an"><b>这里为什么要 try？</b>不是为了 AQS 自己，而是为了<b>用户写的 <code>tryAcquire</code> 抛异常时能补救</b>。见下面第 673–676 行。</td></tr>
+<tr><td class="ln">669–670</td><td class="cd">if (shared)
+    acquired = (tryAcquireShared(arg) &gt;= 0);</td><td class="an"><b>共享模式：调子类的 <code>tryAcquireShared</code>，返回值 ≥ 0 就算成功。</b><br>为什么是「≥ 0」而不是「&gt; 0」？因为惯例是：负数 = 失败（要排队），非负数 = 成功，而且数值表示「还能再放行几个人」。<code>CountDownLatch</code> 里 <code>tryAcquireShared</code> 返回 1 或 -1（第 171–173 行），<code>Semaphore</code> 返回剩余许可数或负数。<br><b>这里把返回值「压扁」成 boolean，因为 acquire 本身不关心传播度。</b>传播交给 <code>signalNextIfShared</code> 直接叫醒下一个来实现（第 684 行）。</td></tr>
+<tr><td class="ln">671–672</td><td class="cd">else
+    acquired = tryAcquire(arg);</td><td class="an"><b>独占模式：调子类的 <code>tryAcquire</code>，返回 true 就算成功。</b><br><b>注意这两个钩子的默认实现是「抛 <code>UnsupportedOperationException</code>」</b>（第 815–817 / 877–879 行）。也就是说，如果子类只实现独占却误调了共享方法，会立刻报错。<b>这是刻意的「快速失败」设计。</b></td></tr>
+<tr class="key"><td class="ln">673–676</td><td class="cd">} catch (Throwable ex) {
+    cancelAcquire(node, interrupted, false);
+    throw ex;
+}</td><td class="an"><b>用户钩子抛异常时的补救：先把队列收拾干净，再把异常原样抛出去。</b><br><b>为什么要 catch 再 rethrow？</b>因为如果我不清理就抛异常，我就成了一个「僵尸节点」——我占着队列位置，但永远不会被唤醒，导致<b>后面的线程全部饿死（活性失效）</b>。<br><code>cancelAcquire(node, interrupted, false)</code> 的第三个参数是 <code>false</code>（不管中断），因为这里只关心「把队列修好」，异常本身更重要。<br><b>注意 catch 的是 <code>Throwable</code></b>（连 <code>Error</code> 都抓），说明作者认为「任何异常都不能让队列烂掉」。</td></tr>
+<tr class="key"><td class="ln">677</td><td class="cd">if (acquired) {</td><td class="an">成功了！接下来要处理「出队」和「中断」。<b>留意：如果成功时 <code>first</code> 是 false（即我是插队成功的、压根没入队），整个 <code>if (first)</code> 块都会被跳过，直接 <code>return 1</code>。这样可以避免无意义的队列操作。</b></td></tr>
+<tr><td class="ln">678</td><td class="cd">if (first) {</td><td class="an">只有「我是队首并且成功了」才需要动队列结构。因为我继承了 head 的位置，得把老 head 摘掉。</td></tr>
+<tr class="key"><td class="ln">679</td><td class="cd">node.prev = null;</td><td class="an"><b>把自己和前驱断开。</b><br><b>为什么先做这一步？</b>两个作用：① <b>帮 GC</b>——不断开的话，队首会一直引用着后面所有已经走掉的节点；② <b>作为「我出队了」的统一标记</b>——所有外部查询（<code>getFirstQueuedThread</code> 第 1146 行、<code>hasQueuedPredecessors</code> 第 1236 行）都通过检查 <code>prev == null</code> 来判断节点是否还在队列里，而不是看 <code>head</code>（注释第 350–354 行解释了原因）。</td></tr>
+<tr class="key"><td class="ln">680</td><td class="cd">head = node;</td><td class="an"><b>head 往后挪一格，指向我自己。</b>从此我就是新的「哑结点」——我已经拿到锁了，我在队列里的身份从「排队者」变成了「上一任持有者」。<br>这是出队的核心动作，<b>而且和上面那行的顺序绝对不能颠倒</b>（注释第 353–354 行）。</td></tr>
+<tr class="key"><td class="ln">681</td><td class="cd">pred.next = null;</td><td class="an"><b>把老 head 的 next 也断掉。</b>这是双向断开——上一步断的是我的 prev，这一步断的是它的 next。<br><b>注意：这一行和上一行之间，老 head 还是「被两个方向引用着」的。</b>彻底孤立它之后，那个老节点就可以被 GC 了。<br><b>为什么必须 <code>pred</code> 非空？</b>能进到这里说明 <code>first == true</code>，而 <code>first</code> 为 true 就意味着 <code>head == pred</code> 且 pred 被赋值过，所以 pred 一定非空。</td></tr>
+<tr><td class="ln">682</td><td class="cd">node.waiter = null;</td><td class="an"><b>清掉自己的线程引用。</b>我已经拿到锁、正在跑了，不再需要「被唤醒的地址」。这也帮 GC——不然这个节点会一直引用着当前线程对象。</td></tr>
+<tr class="key"><td class="ln">683–684</td><td class="cd">if (shared)
+    signalNextIfShared(node);</td><td class="an"><b>共享模式专属：顺手叫醒我的下一位，看看它能不能也拿到。</b><br>这就是「传播」：我一个人拿到还不够，共享锁可能还能再放人。所以立刻 <code>signalNextIfShared</code>。<br><b>注意这个链条是怎么自己接下去的</b>：被叫醒的那个线程，如果也成功拿到了，它在第 683–684 行又会调一次 <code>signalNextIfShared</code>，再叫醒下一个……<b>这叫「级联唤醒」</b>，一个 unpark 就能把整条共享链全部叫起来。<br>这也是为什么 <code>releaseShared</code> 只要 <code>signalNext(head)</code> 一次就够——后续靠这行自己接力。</td></tr>
+<tr><td class="ln">685–686</td><td class="cd">if (interrupted)
+    current.interrupt();</td><td class="an"><b>如果等待过程中被打断过，现在把中断标志「还回去」。</b><br><b>为什么不直接抛异常？</b>因为我是在 <code>acquire</code>（非可中断版本）里。约定是：拿到锁之后，中断状态要保留，让调用者在安全的地方自行处理。这叫「<b>中断状态延迟传递</b>」。<br><code>current.interrupt()</code> 只是「设置中断标志位」，<b>不会真的中断任何人</b>。（<code>Thread.interrupted()</code> 才会读并清除标志。）</td></tr>
+<tr><td class="ln">687–688</td><td class="cd">}
+return 1;</td><td class="an">出队处理完，返回 <code>1</code> 表示「成功拿到」。<br><b>返回值的三种含义（见第 634 行注释）：</b><code>&gt; 0</code> = 拿到了；<code>0</code> = 超时了；<code>&lt; 0</code>（就是 CANCELLED）= 被中断了。</td></tr>
+<tr><td class="ln">689–690</td><td class="cd">}
+}</td><td class="an">关闭 <code>if (acquired)</code> 和 <code>if (first || pred == null)</code>。<br><b>重要：如果试着拿但失败了，代码会一路往下走，进入第 3~7 步（创建节点、入队、自旋、park）。</b></td></tr>
+</table>
+
+<h3>8.6 第 3 步：创建节点（第 691–695 行）</h3>
+<table class="ly">
+<tr><td class="ln">691</td><td class="cd">if (node == null) {                 // allocate; retry before enqueue</td><td class="an">我还没节点 → 得造一个。注释 <code>allocate; retry before enqueue</code> = <b>「先分配，入队之前先回去重试一次」</b>。<br><b>为什么造完不直接入队？</b>因为造节点这一下可能花了不少时间，世界变了——不如回到循环顶部，重新判断「我现在是不是其实已经能拿到锁了」（比如队列已经空了）。<b>这是又一处「能省一次排队就省一次」的优化。</b></td></tr>
+<tr><td class="ln">692–695</td><td class="cd">if (shared)
+    node = new SharedNode();
+else
+    node = new ExclusiveNode();</td><td class="an">按模式创建不同类型的节点。这两种类都是空类体（第 489–490 行），所以<code>new</code> 出来除了父类那 4 个字段以外什么都没有，非常轻量。</td></tr>
+</table>
+
+<h3>8.7 第 4 步：试着入队（第 696–705 行）</h3>
+
+<div class="warn">
+<span class="lb">注意：这里是「入队逻辑」的第二份副本</span>
+第 576–591 行的 <code>enqueue()</code> 有一份几乎一样的代码。这里<b>故意重复写了一遍</b>（而不是调用 <code>enqueue</code>），理由在第 573–574 行的注释里：<b>内联进主循环能省一次方法调用、让编译器更好地优化</b>。这是典型的「为性能牺牲 DRY」。
+</div>
+
+<table class="ly">
+<tr><td class="ln">696</td><td class="cd">} else if (pred == null) {          // try to enqueue</td><td class="an"><code>else if</code> 意味着「<code>node != null</code> 但是 <code>pred == null</code>」。<br><b><code>node != null &amp;&amp; pred == null</code> 是什么意思？</b>「我已经有节点了，但我还没入队」——因为我还没写 prev。所以现在是入队时机。<br><em>注：<code>pred</code> 是第 656 行在循环顶部赋值的。如果那一整个 <code>if</code> 因为 <code>!first</code> 而为假，<code>pred</code> 就可能是上一轮的旧值……不过细看第 656 行：<code>(pred = ...)</code> 这个赋值<b>没有短路保护</b>——只要 <code>!first</code> 为 true 就会执行赋值。而如果 <code>first</code> 为 true，pred 也是之前赋过值的。所以 pred 总是新鲜的。</em></td></tr>
+<tr><td class="ln">697</td><td class="cd">node.waiter = current;</td><td class="an"><b>先把自己的线程记到节点上。</b><b>为什么必须在入队前？</b>因为入队（CAS tail）之后，<b>别人就可能通过这个节点找到我并 unpark 我</b>。如果 waiter 还是 null，别人会 unpark(null) ——什么都没发生，我就永远醒不来了。<br>所以顺序是：<b>先挂好自己的「联系方式」，再入队。</b></td></tr>
+<tr><td class="ln">698</td><td class="cd">Node t = tail;</td><td class="an">读当前队尾（可能是 null，也可能是某个节点）。</td></tr>
+<tr><td class="ln">699</td><td class="cd">node.setPrevRelaxed(t);         // avoid unnecessary fence</td><td class="an">乐观地先把 prev 指过去（无屏障版本）。<b>如果后面 CAS 失败，这个 prev 会被撤销</b>——见第 703 行。</td></tr>
+<tr><td class="ln">700–701</td><td class="cd">if (t == null)
+    tryInitializeHead();</td><td class="an">队列还没建 → 建个哑结点。然后循环回到顶部重来（因为哑结点刚建好，tail 变了，我的 prev 也需要重设）。</td></tr>
+<tr class="key"><td class="ln">702</td><td class="cd">else if (!casTail(t, node))</td><td class="an"><b>CAS 抢队尾，<code>! </code> 表示「如果失败了」</b>——被别人抢先了。</td></tr>
+<tr class="key"><td class="ln">703</td><td class="cd">node.setPrevRelaxed(null);  // back out</td><td class="an"><b>把刚才乐观设好的 prev 撤销掉。</b><br>注释 <code>back out</code> = <b>「退出/反悔」</b>。<br><b>为什么必须撤销？</b>因为第 696 行的判断条件是 <code>pred == null</code>（等于「未入队」）。如果不撤销，下一圈循环时 <code>node.prev</code> 非空，代码就会以为我已经入队了，从而进入「自旋/阻塞」分支——<b>但我其实根本没在队列里，永远不会被唤醒 → 死锁。</b><br>这是一个非常容易写错的细节，AQS 用「back out」这个形象的说法标注了它。</td></tr>
+<tr class="key"><td class="ln">704–705</td><td class="cd">else
+    t.next = node;</td><td class="an"><b>CAS 成功 → 让前驱指向我，入队完成。</b>到这里我就正式进了队列，下一圈循环会发现 <code>head == pred</code>（如果我前面那位已经是队首）或者继续等。<br><b>注意：这里没有 <code>break</code> 也没有 <code>return</code></b>，循环继续。为什么？因为入队只是「取得排队资格」，我还要继续转圈去争取拿锁。</td></tr>
+</table>
+
+<h3>8.8 第 5 步：自旋（第 706–708 行）</h3>
+<table class="ly">
+<tr class="key"><td class="ln">706</td><td class="cd">} else if (first &amp;&amp; spins != 0) {</td><td class="an"><b>我是队首，且自旋额度还有剩 → 空转。</b><br>这个分支的位置很讲究：它在「已经入队（pred != null）」之后、「设 WAITING」之前。<b>意思是：我明明排第一了，先别急着睡，原地等一会儿看能不能抢到。</b></td></tr>
+<tr><td class="ln">707</td><td class="cd">--spins;                        // reduce unfairness on rewaits</td><td class="an">消耗一次额度。注释 <code>reduce unfairness on rewaits</code> = <b>「减少被反复插队造成的饥饿」</b>。<br>这个 <code>spins</code> 只在「被唤醒过」之后才非零（见第 713 行），所以只有「曾经睡过一觉又醒来的队首」才享受这个待遇。刚入队的新人 <code>spins == 0</code>，会直接跳到下面的分支去设 WAITING。<b>这是对「老资格」的补偿。</b></td></tr>
+<tr><td class="ln">708</td><td class="cd">Thread.onSpinWait();</td><td class="an">发一条 CPU 提示指令（x86 上是 <code>PAUSE</code>），减轻忙等的功耗和内存总线压力。Java 9+ 才有。<b>注意：它不「等」任何东西，就是转一圈。</b></td></tr>
+</table>
+
+<h3>8.9 第 6 步：标记 WAITING（第 709–710 行）</h3>
+<table class="ly">
+<tr class="key"><td class="ln">709</td><td class="cd">} else if (node.status == 0) {</td><td class="an"><b>我的状态还是 0（什么都没标记）→ 该标记了。</b><br><b>为什么 <code>status == 0</code> 而不是「没设过 WAITING」？</b>因为可能是我刚被唤醒，第 720 行把 status 清成 0 了，需要重新标记（准备再睡）。<br><b>这个分支和下面 park 分支的配合，就是 Dekker 算法：</b><br>① 把自己标成 WAITING（让别人知道「我要睡了，请叫我」）<br>② <code>continue</code>，回到循环顶部<b>再检查一遍</b>（顺便这也是给 chained 信号一个机会）<br>③ 如果这一圈发现世界没变，才真的去 park（下一个分支）<br><b>如果唤醒者在我 ① 之后、③ 之前进来，它会调 <code>getAndUnsetStatus(WAITING)</code> 把我的标记清掉。那我第 ③ 步……嗯，其实第 ③ 步在当前代码里是「<code>node.status == 0</code> 为假」所以不会再设 WAITING，而是往下走。等等，往下走就是 park 了……</b><br><b>所以真正的保护在哪？</b>看第 711 行下面的流程：它确实会 park。但 <b>唤醒者已经调过 <code>unpark</code> 了</b>——<code>LockSupport</code> 的许可机制保证：如果 unpark 发生在 park 之前，许可会被存下来，park 会立刻返回、不阻塞。<b>两道保险一起用：状态位处理「已经睡下去」的情况，许可机制处理「还没来得及睡」的情况。</b></td></tr>
+<tr><td class="ln">710</td><td class="cd">node.status = WAITING;          // enable signal and recheck</td><td class="an"><b>普通赋值（不是 CAS！）。</b>为什么可以？因为第 458 行注释说了：<code>status</code> 是「<b>所有者自己写，别人只做原子位运算</b>」。这个节点归我管，所以我可以直接写。<br>注释 <code>enable signal and recheck</code> = <b>「让信号能发过来，然后重新检查」</b>。<br>注意这里只是赋值，<b>没有 continue</b>——因为它是 <code>if/else if</code> 链的一环，条件成立执行完就进入下一圈循环（循环体自然结束 → 回到 <code>for(;;)</code> 顶部）。</td></tr>
+</table>
+
+<h3>8.10 第 7 步：真的睡觉（第 711–723 行）</h3>
+<table class="ly">
+<tr><td class="ln">711</td><td class="cd">} else {</td><td class="an"><b>前面所有 <code>else if</code> 都不成立 → 唯一剩下的选择：park。</b><br>此时的状态是：已经入队、不是队首（或队首但自旋额度用完）、status 非 0（已经标好 WAITING 了）。<b>万事俱备，可以睡了。</b></td></tr>
+<tr><td class="ln">712</td><td class="cd">long nanos;</td><td class="an">给限时版本用的局部变量。</td></tr>
+<tr class="key"><td class="ln">713</td><td class="cd">spins = postSpins = (byte)((postSpins &lt;&lt; 1) | 1);</td><td class="an"><b>计算「这次被唤醒后能自旋几次」，并且储备给下次。</b><br>拆开看：<code>(postSpins &lt;&lt; 1) | 1</code> = 左移一位再补个 1。<br><code>postSpins</code> 的演变：<code>0 → 1 → 3 → 7 → 15 → 31 → 63 → 127 → 255 → -1 → -1 → ...</code><br>注意 <code>(byte)</code> 强制转换：255 放进 8 位有符号数就是 <code>-1</code>。而 <code>-1</code> 再算 <code>(-1 &lt;&lt; 1) | 1 = -1</code>，就<b>卡在 -1 不再增长</b>了。<br>而 <code>spins</code> 是 <code>byte</code>，从 -1 开始每次 <code>--spins</code> 减 1：-1 → -2 → ... → -128 → 127 → ... → 0，<b>总共约 256 次自旋</b>。这就是注释第 384 行说的「exponentially increase retries (up to 256)」。<br><b>为什么用二进制技巧而不是直接写 <code>Math.min(256, n*2+1)</code>？</b>因为这是性能热路径，位运算一条指令搞定，而且天然利用字节溢出实现了「封顶」。<b>这是很典型的 Doug Lea 风格——用数据类型的边界代替边界判断。</b><br><b>为什么每被唤醒一次就翻倍？</b>因为「我又被唤醒了说明我又输了一次」→ 竞争很激烈 → 下次给我更多自旋机会，避免再次被插队。<br><b>为什么赋值给 <code>spins</code> 和 <code>postSpins</code> 两个？</b><code>postSpins</code> 保存「本轮额度」用于下次翻倍；<code>spins</code> 是「本次可用额度」，会被第 707 行递减消耗掉。</td></tr>
+<tr><td class="ln">714–715</td><td class="cd">if (!timed)
+    LockSupport.park(this);</td><td class="an"><b>不限时 → 永久等待，直到有人 unpark 或者被虚假唤醒。</b><br>为什么 <code>park</code> 要传 <code>this</code>？这是个<b>「阻塞标识（blocker）」</b>，纯粹用于<b>诊断</b>——线程转储（<code>jstack</code>）和 JFR 事件会显示它，让你知道这个线程在等哪个对象。它<b>不影响</b> park 行为。<br><b>这正是你在 <code>JstackDemo</code> 里会看到的 <code>- parking to wait for &lt;0x...&gt; (a java.util.concurrent.CountDownLatch$Sync)</code> 那个对象。</b><br><b>park 不抛 <code>InterruptedException</code></b>，中断只会让它提前返回。</td></tr>
+<tr><td class="ln">716–717</td><td class="cd">else if ((nanos = time - System.nanoTime()) &gt; 0L)
+    LockSupport.parkNanos(this, nanos);</td><td class="an"><b>限时 → 算出「还剩多少纳秒」，还有剩就定时睡。</b><br>· <code>time</code> 是绝对截止时刻（<code>System.nanoTime()</code> 坐标系）<br>· <code>time - System.nanoTime()</code> = 剩余时间<br>· <code>&gt; 0L</code>：还有时间<br>· 用 <code>nanoTime()</code> 而不是 <code>currentTimeMillis()</code>，因为 nanoTime 是<b>单调递增</b>的，不受系统时钟调整影响。<b>这是所有超时逻辑的标准做法。</b></td></tr>
+<tr class="key"><td class="ln">718–719</td><td class="cd">else
+    break;</td><td class="an"><b>时间已经用完了 → 跳出循环。</b>不 park，直接去下面做取消。<br><b>这是一个很容易忽略的小优化</b>：如果超时了还去 parkNanos(负数)，JVM 可能是立刻返回，但白白多一次系统调用。</td></tr>
+<tr class="key"><td class="ln">720</td><td class="cd">node.clearStatus();</td><td class="an"><b>被唤醒后（或被虚假唤醒后），把状态清成 0。</b><br><b>为什么？</b>两个作用：<br>① 让下一圈循环的第 709 行判断 <code>status == 0</code> 成立，从而<b>重新标记 WAITING</b>——为下一次可能得 park 做准备。<br>② 让 <code>signalNext</code> 里的 <code>s.status != 0</code> 判断准确——避免对「其实不需要唤醒」的线程做多余 unpark。<br>注释第 476 行写了 <code>for reducing unneeded signals</code>。</td></tr>
+<tr class="key"><td class="ln">721–722</td><td class="cd">if ((interrupted |= Thread.interrupted()) &amp;&amp; interruptible)
+    break;</td><td class="an"><b>这行有三个精妙之处：</b><br><b>① <code>Thread.interrupted()</code></b>（静态方法！）——读并<b>清除</b>当前线程的中断标志。必须用静态版，因为实例方法 <code>isInterrupted()</code> 不清除标志，那样会导致下一圈又检测到中断，无限循环。<br><b>② <code>interrupted |= ...</code></b> —— 复合赋值。<b>一旦被中断过就永远是 true</b>，不会被后来的「false」覆盖。这是刻意的「记忆」：<b>中断过就要记住，不能因为后来一次读不到就忘了。</b><br><b>③ <code>&amp;&amp; interruptible</code></b> —— 只有「可中断版本」才跳出去抛异常。如果是 <code>acquire</code>（不可中断版），<code>interruptible</code> 是 false，就<b>继续睡</b>，只是把 <code>interrupted</code> 记着，等拿到锁后在第 685–686 行恢复标志。<br><b>这就是「不可中断获取锁」的实现方式——不是无视中断，而是「先记着，拿到了再说」。</b></td></tr>
+<tr><td class="ln">723</td><td class="cd">}</td><td class="an">第 7 步结束，回到循环顶部重新评估。</td></tr>
+</table>
+
+<h3>8.11 出口：取消（第 724–726 行）</h3>
+<table class="ly">
+<tr><td class="ln">724</td><td class="cd">}</td><td class="an">主循环结束。能走到这里只有两种可能：<b>① 超时 break</b>；<b>② 中断 break</b>。</td></tr>
+<tr class="key"><td class="ln">725</td><td class="cd">return cancelAcquire(node, interrupted, interruptible);</td><td class="an"><b>统一出口：把队列修好，返回失败原因。</b><br>· 超时的情况：<code>interrupted</code> 可能是 false → 返回 <code>0</code>。<br>· 中断的情况：<code>interrupted</code> 是 true → 返回 <code>CANCELLED</code>（负数）。<br>这样上层 <code>tryAcquireNanos</code> 就能通过 <code>stat &gt; 0</code> / <code>stat == 0</code> / 其他 来区分三种结果（第 986–992 行）。</td></tr>
+</table>
+
+<div class="tip">
+<span class="lb">acquire 一句话总结</span>
+<b>转圈。</b>每一圈：确认自己是不是队首 → 是就试着抢（顺便检查前驱有没有取消）→ 没抢到就建节点、入队 → 入队了就自旋几次 → 还不行就标好 WAITING 去睡 → 醒了清状态、查中断 → 再来一圈。<b>全程不打乱这一套顺序，因为顺序本身就是并发正确性的一部分。</b>
+</div>
+<h2 id="s9"><span class="num">09</span>清理：cleanQueue 与 cancelAcquire</h2>
+
+<p>这两段处理的是「<b>有人不玩了</b>」这个最麻烦的情况。核心难点是：<b>双向链表里摘掉一个中间节点，需要同时修好两个指针，而这两次修改无法一次原子完成。</b></p>
+
+<h3>9.1 cleanQueue —— 从队尾往前，把取消的人摘掉（第 728–761 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">728–732</td><td class="cd">/**
+ * Possibly repeatedly traverses from tail, unsplicing cancelled
+ * nodes until none are found. Unparks nodes that may have been
+ * relinked to be next eligible acquirer.
+ */</td><td class="an"><em>注释三个要点：<br><b>①「可能反复地、从 tail 开始遍历」</b>——不是一次搞定。<br><b>②「把取消的节点摘出来，直到一个都找不到」</b>——目标是一个「干净的队伍」。<br><b>③「唤醒那些因为重新链接而变成『下一位有资格者』的节点」</b>——因为摘掉中间的人，会让后面的人「升格」。</em></td></tr>
+<tr><td class="ln">733</td><td class="cd">private void cleanQueue() {</td><td class="an">私有。<b>谁调用？</b>① <code>acquire</code> 第 659 行（发现前驱取消了）；② <code>cancelAcquire</code> 第 776 行（自己取消了）。</td></tr>
+<tr><td class="ln">734</td><td class="cd">for (;;) {                               // restart point</td><td class="an"><b>外层循环：重来点。</b>注释自己标注了 <code>restart point</code>。<br><b>什么时候会重来？</b>当内层循环发现「队列状态和我读到的不一致」（第 738–739 行）时 —— 说明有人在我扫描期间改了队列，这一轮的结果不可信，得从头再来。</td></tr>
+<tr class="key"><td class="ln">735</td><td class="cd">for (Node q = tail, s = null, p, n;;) { // (p, q, s) triples</td><td class="an"><b>内层循环，一次同时操作 4 个变量：</b><br>· <code>q</code> = 当前检查的节点（<code>q</code> 大概是 queue 的意思），从 <code>tail</code> 开始<br>· <code>s</code> = <b>q 的后继（successor）</b>，初始为 null（因为 tail 没有后继）<br>· <code>p</code> = q 的前驱（predecessor），还没赋值<br>· <code>n</code> = 临时变量，用来读 <code>p.next</code> 做一致性检查<br>注释 <code>(p, q, s) triples</code> = <b>「这是三者一组在往前推进」</b>：<br><pre style="margin:4px 0">... p ──→ q ──→ s ...     (从右往左移动)
+     ↑      ↑
+     前驱   当前检查的   后继（已确认活着）</pre></td></tr>
+<tr><td class="ln">736–737</td><td class="cd">if (q == null || (p = q.prev) == null)
+    return;                      // end of list</td><td class="an"><b>走完了 → 返回。</b><br>· <code>q == null</code>：防御性判断（正常流程不会）。<br>· <code>(p = q.prev) == null</code>：<b>q 的前驱是 null，说明 q 是哨兵（哑结点）</b>，已经到队首了，扫描结束。<br>注释 <code>end of list</code> = 到列表头了。</td></tr>
+<tr class="key"><td class="ln">738</td><td class="cd">if (s == null ? tail != q : (s.prev != q || s.status &lt; 0))</td><td class="an"><b>一致性检查 —— 确认我读到的 (p, q, s) 这一组还是有效的。</b><br>拆成两个情况（三元运算符）：<br><b>情况 A：<code>s == null</code>（q 就是 tail）</b> → 检查 <code>tail != q</code>。如果成立，说明<b>在我扫描期间有人入队了</b>，q 已经不是队尾了，我读到的信息过期了。<br><b>情况 B：<code>s != null</code>（q 在中间）</b> → 检查两个：<br>　· <code>s.prev != q</code>：有人改了 s 的前驱（说明 q 被摘掉过或者队伍被改过）<br>　· <code>s.status &lt; 0</code>：s 也取消了（那我这趟的「后继」选错了，应该以更靠前的方式重来）</td></tr>
+<tr><td class="ln">739</td><td class="cd">break;                       // inconsistent</td><td class="an"><b>不一致 → 跳出内层循环，回到第 734 行的重来点。</b><br>注释 <code>inconsistent</code> = 不一致。<br><b>为什么选择「重来」而不是「修正」？</b>因为在高度并发的环境里，试图「就地修补不一致状态」会引入更多假设和更多 bug。**「检测到不一致就重做一遍」是无锁算法的标准策略（lock-free 的乐观并发）。**</td></tr>
+<tr class="key"><td class="ln">740</td><td class="cd">if (q.status &lt; 0) {              // cancelled</td><td class="an"><b>找到取消的人了（status 是负数）。开始摘除它。</b></td></tr>
+<tr class="key"><td class="ln">741</td><td class="cd">if ((s == null ? casTail(q, p) : s.casPrev(q, p)) &amp;&amp;</td><td class="an"><b>第一步：让「q 的后继」指向「q 的前驱」，从而把 q 跨过去。</b><br>· 如果 <code>s == null</code>（q 是队尾）→ <code>casTail(q, p)</code>：把队尾从 q 改成 p。<br>· 否则 → <code>s.casPrev(q, p)</code>：让 s 的前驱从 q 变成 p。<br><b>为什么要 CAS？</b>因为可能有别的线程同时对同一位置做同样的摘除操作。<b>CAS 保证只有一个赢家，输的那个直接放弃（不用重试，因为赢家的效果就够）</b>。<br><b>注意 <code>&amp;&amp;</code>：如果这个 CAS 失败，整个 <code>if</code> 块跳过，直接 <code>break</code> 回去重来。</b></td></tr>
+<tr><td class="ln">742</td><td class="cd">q.prev == p) {</td><td class="an"><b>复查：q 的 prev 是否还是 p？</b><br>为什么刚 CAS 成功还要查？因为 「s.prev 改成了 p」和「q.prev 还是 p」是两件独立的事。可能在我操作期间 q.prev 被改成了别的（比如又有新节点接在 q 后面）。<b>谨慎到这种程度，是因为一旦搞错就会永久损坏队列。</b></td></tr>
+<tr class="key"><td class="ln">743</td><td class="cd">p.casNext(q, s);         // OK if fails</td><td class="an"><b>第二步：让 p 的后继从 q 变成 s（双向都要接好）。</b><br>注释 <code>OK if fails</code> = <b>「失败也没关系」</b>——这是很关键的一句话。<br><b>为什么失败没关系？</b>因为「从 tail 倒着遍历（靠 prev）」才是权威路径（第 595、1148、1168 行都这么做）。<code>next</code> 指针只是给唤醒用的「快捷通道」，暂时指向一个已取消的节点不会导致错误——唤醒机制有兜底（<code>signalNext</code> 会跳过 status 为 0 的，且取消者会继续清理）。<b>所以这里用尽力而为的 CAS，不做循环重试。</b><br>旁注：如果这里失败，被摘掉的 q 会在后台由别的线程或下次 <code>cleanQueue</code> 帮忙擦干净。这叫「<b>协作式清理</b>」（注释第 368–370 行提到 Michael-Scott 队列的同样思想）。</td></tr>
+<tr class="key"><td class="ln">744–745</td><td class="cd">if (p.prev == null)
+    signalNext(p);</td><td class="an"><b>如果 p 已经变成了新的队首（p.prev == null 就是「我出队了」的标记），就叫醒 p。</b><br><b>为什么？</b>因为原本「p 的后继是 q，而 q 已经取消了」——p 在睡觉时等的是 q，但 q 永远不会来叫它。现在我把 q 摘掉了，p 的后继变成了 s。但 <b>p 自己不知道</b>——它可能早就 park 下去了，还在等 q 的 signal。<br><b>所以这里必须补一声 unpark，否则 p 就永久睡死了。</b>这就是注释第 730–731 行说的「<b>唤醒那些被重新链接、变成下一位有资格者的节点</b>」。</td></tr>
+<tr><td class="ln">746–747</td><td class="cd">}
+break;</td><td class="an">摘完一个就 <code>break</code> 回外层重来。<br><b>为什么不继续摘下一个？</b>因为改动了队列结构，之前的遍历假设已失效。而且外层循环会重来，反正最终会扫干净（注释第 371–373 行说「每次 cleanQueue 都会一直遍历到一次『干净的一趟』」）。</td></tr>
+<tr class="key"><td class="ln">749</td><td class="cd">if ((n = p.next) != q) {         // help finish</td><td class="an"><b>q 没取消，但检查一下「p 的后继到底是不是 q」。</b><br>注释 <code>help finish</code> = <b>「帮忙把没做完的事做完」</b>。<br><b>为什么会不等？</b>因为入队是这样的：先 CAS tail，再 <code>t.next = node</code>（第 702–705 行）。中间有窗口期。所以可能 <code>p.next</code> 还是个旧值，或者被别的清理线程改过。<br><b>这就是前面说的「协作式」：不管谁开头的操作，路过的线程都帮忙补完。</b>标准的无锁队列（Michael-Scott 队列）就是这么设计的。</td></tr>
+<tr><td class="ln">750–751</td><td class="cd">if (n != null &amp;&amp; q.prev == p) {
+    p.casNext(n, q);</td><td class="an"><b>如果 n 存在，而且 q.prev 确实还是 p，就把 p.next 直接设成 q。</b><br>这句话在修补什么？假设队列本来是 <code>p → n → q</code>，但正确的顺序应该是 <code>p → q</code>（n 是被摘掉的残留）。那这一句就是「让 p 直接跳过 n 指向 q」。<br>或者反过来：队列本该是 <code>p → q</code>，但 p.next 还指向 n（旧的）。这句会把 p.next 修正为 q。<br><b>关键是 <code>q.prev == p</code> 这个前提</b>——只有确认 q 确实在 p 后面，才能这么改。</td></tr>
+<tr><td class="ln">752–754</td><td class="cd">if (p.prev == null)
+    signalNext(p);
+}
+break;</td><td class="an">和上面第 744–745 行完全相同：如果 p 变成了队首，补一声唤醒。然后 <code>break</code> 回外层重来。</td></tr>
+<tr class="key"><td class="ln">757–758</td><td class="cd">s = q;
+q = q.prev;</td><td class="an"><b>三者一组往前推进一格。</b><br>· 原来的 <code>q</code> 现在是「已确认活着的后继」→ 把它记到 <code>s</code><br>· <code>q</code> 往队首方向走一格<br>这样下一轮循环，<code>p</code> 会是「q 的新前驱」，<code>s</code> 是「刚检查过的那个」。</td></tr>
+<tr><td class="ln">759–761</td><td class="cd">}
+}
+}</td><td class="an">内层循环 → 外层循环 → 方法结束。</td></tr>
+</table>
+
+<div class="tip">
+<span class="lb">cleanQueue 一句话总结</span>
+<b>从队尾往队首扫，遇到「已经取消」的节点就用 CAS 把它从链表里跨过去（同时改 s.prev 和 p.next），并且如果前驱因此变成了新队首，就补叫醒它一声。一旦发现读到的队列状态跟实际不一致，就整个重来一遍。</b>
+</div>
+
+<h3>9.2 cancelAcquire —— 我放弃了（第 763–785 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">763–769</td><td class="cd">/**
+ * Cancels an ongoing attempt to acquire.
+ *
+ * @param node the node (may be null if cancelled before enqueuing)
+ * @param interrupted true if thread interrupted
+ * @param interruptible if should report interruption vs reset
+ */</td><td class="an"><em>参数说明很关键：<br>· <code>node</code> <b>可能是 null</b> —— 意思是「我还没入队就放弃了」（比如刚插队失败、还没 new 节点就被打断了）。<br>· <code>interrupted</code>：用户线程被中断过吗？<br>· <code>interruptible</code>：<b>该「报告中断」还是「重置中断」</b>——抛异常 vs 悄悄恢复标志位。</em></td></tr>
+<tr><td class="ln">770–771</td><td class="cd">private int cancelAcquire(Node node, boolean interrupted,
+                          boolean interruptible) {</td><td class="an">返回 <code>int</code>：要么 <code>CANCELLED</code>（负数，被中断），要么 <code>0</code>（超时）。<b>这个返回值会被直接透传给上层。</b></td></tr>
+<tr><td class="ln">772</td><td class="cd">if (node != null) {</td><td class="an">节点存在才需要清理队列。如果 node 是 null（还没入队），第 773–776 行全部跳过，直接去处理中断。</td></tr>
+<tr class="key"><td class="ln">773</td><td class="cd">node.waiter = null;</td><td class="an"><b>① 先把自己的线程引用摘掉。</b>为什么要先做这个？<b>为了不再被唤醒</b>，同时也帮 GC。<br>顺序很重要：先断「联系方式」，再标记取消。如果反过来（先标取消再断引用），可能有唤醒者刚读到状态、正要 unpark——虽然结果也是无害的（park 一个已经醒着的线程），但先断引用更干净。</td></tr>
+<tr class="key"><td class="ln">774</td><td class="cd">node.status = CANCELLED;</td><td class="an"><b>② 打上「取消」标记 —— 直接整体赋值成 <code>0x80000000</code>。</b><br>这里用 <b>普通赋值</b>（不是 CAS 也不是原子位运算），因为 <code>status</code> 是自己的字段，自己有写权限（第 458 行注释）。<br><b>为什么整个赋值而不是「或上一位」？</b>因为取消是终态——之前的 WAITING / COND 全都不重要了。直接盖掉最省事。<br><b>赋完之后，所有 <code>status &lt; 0</code> 的判断都能识别出我。</b>后续其他线程发现我是取消节点，就会去跑 <code>cleanQueue</code> 把我摘掉。</td></tr>
+<tr><td class="ln">775–776</td><td class="cd">if (node.prev != null)
+    cleanQueue();</td><td class="an"><b>③ 如果我确实在队列里（prev 非空），就去清理队列。</b><br><b>为什么条件是 <code>prev != null</code>？</b>因为 <code>prev == null</code> 意味着两种情况：① 我从没入队过；② 我其实已经成功出队了（出队时会把自己的 prev 置 null，第 679 行）。<b>两种情况都不需要清理。</b><br><b>注意这里没有「只摘自己」的优化</b>——直接调通用的 <code>cleanQueue()</code>，让它从队尾扫一遍，顺手把我以及我前面其他取消的人一起清掉。<b>因为取消往往是「成批发生」的</b>（比如系统卡顿导致一批线程同时超时），一次全清比一个个摘更划算。注释第 370–375 行专门解释了这点。</td></tr>
+<tr><td class="ln">777</td><td class="cd">}</td><td class="an">节点清理部分结束。</td></tr>
+<tr class="key"><td class="ln">778</td><td class="cd">if (interrupted) {</td><td class="an"><b>处理中断：等待期间被打断过吗？</b><br>注意 <code>interrupted</code> 是 <code>acquire</code> 里累积的那个变量（第 721 行 <code>interrupted |= Thread.interrupted()</code>）。<b>它记录的是「整个等待过程中有没有被打断过」。</b></td></tr>
+<tr><td class="ln">779–780</td><td class="cd">if (interruptible)
+    return CANCELLED;</td><td class="an"><b>可中断版本 → 返回负数，让上层抛 <code>InterruptedException</code>。</b><br>上层怎么用？看第 957–959 行：<code>acquire(null, arg, false, true, false, 0L) &lt; 0</code> 成立就 <code>throw new InterruptedException()</code>。所以 <code>CANCELLED</code> 这个负数的具体数值不重要，<b>「是负数」才重要</b>（第 450 行注释 <code>must be negative</code>）。</td></tr>
+<tr class="key"><td class="ln">781–782</td><td class="cd">else
+    Thread.currentThread().interrupt();</td><td class="an"><b>不可中断版本 → 不抛异常，但把中断标志「还回去」。</b><br><b>为什么必须还？</b>因为第 721 行的 <code>Thread.interrupted()</code> 把这个标志<b>清掉了</b>。如果我不还回去，调用者就永远不知道「我在等锁的时候被中断过」——这就违反了「中断状态不能被吞掉」的约定。<br><b>这是 Java 并发的铁律：要么抛 <code>InterruptedException</code>，要么恢复中断标志，绝不能两者都不做。</b><br>顺带一提前面第 685–686 行也是同样的道理：拿到锁但被打断过，也要把标志还回去。</td></tr>
+<tr><td class="ln">783</td><td class="cd">}</td><td class="an">中断处理结束。</td></tr>
+<tr><td class="ln">784–785</td><td class="cd">return 0;
+}</td><td class="an"><b>返回 0 表示「超时了」</b>（不是被中断）。<br>注意 <code>0</code> 和 <code>CANCELLED</code> 的区别：<br>· 中断过 + 可中断 → 返回 <code>CANCELLED</code>（负数）<br>· 其他所有情况（超时、或者中断过但不可中断）→ 返回 <code>0</code><br>上层靠这个区分「抛 <code>InterruptedException</code>」还是「返回 <code>false</code>」。</td></tr>
+</table>
+
+<h2 id="s10"><span class="num">10</span>子类要实现的 5 个钩子（第 787–922 行）</h2>
+
+<p>这 5 个方法<b>全是 <code>protected</code>，默认实现全是「抛 <code>UnsupportedOperationException</code>」</b>。<b>AQS 一个都不自己实现</b>——这正是「框架」和「库」的区别：框架反过来调用你写的代码（好莱坞原则：<i>Don't call us, we'll call you.</i>）。</p>
+
+<table class="ly">
+<tr><td class="ln">789–814</td><td class="cd">/** Attempts to acquire in exclusive mode. ... */</td><td class="an"><em>这是一大段 javadoc（26 行），讲独占模式的 acquire 契约。核心信息：<b>「这个方法由正在尝试获取的线程调用；返回 false 表示失败，AQS 会负责把线程排队。可以用来实现 <code>tryLock()</code>。」</em></td></tr>
+<tr><td class="ln">815–817</td><td class="cd">protected boolean tryAcquire(int arg) {
+    throw new UnsupportedOperationException();
+}</td><td class="an"><b>独占模式 · 尝试获取。</b>返回 <code>true</code> = 我拿到了；<code>false</code> = 没拿到，请把我排队。<br><b>这个方法里你通常要：</b>① 读 <code>getState()</code> ② 判断能不能拿 ③ 用 <code>compareAndSetState</code> 或 <code>setState</code> 改它 ④ 必要时 <code>setExclusiveOwnerThread(Thread.currentThread())</code>。<br><b>默认抛异常而不是返回 false，是刻意的「快速失败」</b>——防止子类忘了实现却悄悄工作（返回 false 会导致线程无声无息地永久排队）。</td></tr>
+<tr><td class="ln">841–843</td><td class="cd">protected boolean tryRelease(int arg) {
+    throw new UnsupportedOperationException();
+}</td><td class="an"><b>独占模式 · 尝试释放。</b>返回 <code>true</code> = 完全释放了（可以唤醒下一位）；<code>false</code> = 还没完全放开（比如 ReentrantLock 重入了两次，只减到 1）。<br><b>重要：这个方法只应该由「当前的持有者线程」调用</b>，AQS 不检查这一点——检查是你的责任（ReentrantLock 会检查并抛 <code>IllegalMonitorStateException</code>）。</td></tr>
+<tr><td class="ln">877–879</td><td class="cd">protected int tryAcquireShared(int arg) {
+    throw new UnsupportedOperationException();
+}</td><td class="an"><b>共享模式 · 尝试获取。返回值是 int，不是 boolean：</b><br>· <b>负数</b> = 失败，需要排队<br>· <b>0</b> = 成功，但后续的共享获取也会失败（没有余量了）<br>· <b>正数</b> = 成功，而且后面的人可能也能拿到（还有余量）<br><b>但注意：新版 AQS 里这个正数的「传播度」基本被忽略了</b>（见第 670 行，只判断 <code>&gt;= 0</code>）。传播改由「叫醒下一个让它自己试」实现（第 684 行）。所以实践中返回 1 或 -1 就够了（CountDownLatch 就是这么写的，第 171–173 行）。</td></tr>
+<tr><td class="ln">902–904</td><td class="cd">protected boolean tryReleaseShared(int arg) {
+    throw new UnsupportedOperationException();
+}</td><td class="an"><b>共享模式 · 尝试释放。</b>返回 <code>true</code> = 状态发生了变化，需要唤醒等待者。<br><b>CountDownLatch 的经典实现（第 175–185 行）</b>：<br><code>for(;;) { int c = getState(); if (c==0) return false; if (compareAndSetState(c, c-1)) return c-1==0; }</code><br>注意它在 CAS 循环里 —— <b>共享模式的释放通常就是「把一个计数器减 1」</b>，必须 CAS 因为可能多个线程同时 countDown。</td></tr>
+<tr><td class="ln">920–922</td><td class="cd">protected boolean isHeldExclusively() {
+    throw new UnsupportedOperationException();
+}</td><td class="an"><b>「现在是独占持有状态吗？」</b>只有 <code>ConditionObject</code> 需要它——因为 <code>await()</code> / <code>signal()</code> 要求「必须持有独占锁」才能调（第 1502 行 <code>if (isHeldExclusively())</code>、第 1472 行 <code>if (!isHeldExclusively()) throw new IllegalMonitorStateException()</code>）。<br><b>典型实现：</b><code>return getExclusiveOwnerThread() == Thread.currentThread();</code><br>如果你不用 <code>Condition</code>，可以不实现它。</td></tr>
+</table>
+
+<div class="note">
+<span class="lb">顺手说一下钩子方法的线程安全责任（类级 javadoc 第 123–128 行的原文）</span>
+<blockquote style="margin:8px 0;padding:8px 16px;border-left:3px solid var(--bd2);color:var(--tx2)">
+<code>Each of these methods by default throws UnsupportedOperationException. Implementations of these methods <b>must be internally thread-safe</b>, and should in general be short and not block. Defining these methods is the <b>only</b> supported means of using this class. All other methods are declared <code>final</code> because they cannot be independently varied.</code>
+</blockquote>
+<b>三个硬性要求：</b>① 必须自己保证线程安全；② 要短；③ <b>不许阻塞</b>（不许在里面做 IO、睡大觉）。<br>
+<b>还有一句值得记住的：</b>「定义这 5 个方法是使用这个类的<b>唯一</b>受支持的方式」。<b>所以子类绝不要去碰 <code>head</code> / <code>tail</code> / <code>Node</code></b>——那是 AQS 的地盘。<code>ReentrantLock</code>、<code>CountDownLatch</code>、<code>Semaphore</code> 全都老老实实只实现这 5 个钩子。<br>
+至于改 <code>state</code> 用什么：<code>compareAndSetState</code>（内部是 <code>U.compareAndSetInt</code>）用于「有竞争」的场景；<code>setState</code>（直接写 volatile）只在「确定没有竞争」时才安全，比如 ReentrantLock 重入时（已经持有锁了，别人进不来）。
+</div>
+
+<h2 id="s11"><span class="num">11</span>对外的门面方法</h2>
+
+<p>这些 <code>public final</code> 方法<b>逻辑极其简单</b>——全是「试一下，不行就去 <code>acquire</code>」。<code>final</code> 表示不允许子类改写，保证协议统一。</p>
+
+<h3>11.1 独占模式的 4 个获取</h3>
+
+<table class="ly">
+<tr><td class="ln">936</td><td class="cd">public final void acquire(int arg) {</td><td class="an"><b>最基础的加锁入口。</b>不响应中断、不限时。</td></tr>
+<tr class="key"><td class="ln">937</td><td class="cd">if (!tryAcquire(arg))</td><td class="an"><b>先试一次子类的钩子。</b><br><b>为什么先试一次？</b>因为绝大多数情况下锁是空闲的——<b>这一次尝试就直接成功了，完全不需要碰队列、不需要创建节点、不需要进那个 90 行的循环。</b>这是极重要的性能优化（快路径 / fast path）。<br><b>注意：这个「先试一次」就是「非公平」的来源。</b>一个刚来的线程可以直接抢到锁，无视正在排队的人。</td></tr>
+<tr><td class="ln">938</td><td class="cd">acquire(null, arg, false, false, false, 0L);</td><td class="an">失败了才进大方法。翻译一下 6 个参数：<br>· <code>node = null</code> → 我还没节点，你帮我建<br>· <code>arg</code> → 原样传给钩子<br>· <code>shared = false</code> → <b>独占模式</b><br>· <code>interruptible = false</code> → <b>不响应中断</b><br>· <code>timed = false</code> → <b>不限时</b><br>· <code>time = 0L</code> → 占位，因为不限时<br><b>不接收返回值</b>——因为独占 acquire 的语义是「要么拿到，要么永远等」，没有中间结果。</td></tr>
+<tr><td class="ln">939</td><td class="cd">}</td><td class="an">完。<b>整个方法 4 行。</b>这就是「门面」的意思——它只负责翻译参数。</td></tr>
+</table>
+
+<table class="ly">
+<tr><td class="ln">955–956</td><td class="cd">public final void acquireInterruptibly(int arg)
+    throws InterruptedException {</td><td class="an"><b>可中断版：等锁途中被打断会抛 <code>InterruptedException</code>。</b>（对应 <code>lockInterruptibly()</code>）</td></tr>
+<tr class="key"><td class="ln">957</td><td class="cd">if (Thread.interrupted() ||</td><td class="an"><b>进门前先查一次中断。</b><br>· <code>Thread.interrupted()</code> 会<b>读并清除</b>标志。<br>· <b>为什么要清？</b>因为要抛异常了，异常本身就是「中断的表示」，标志位没必要留着（否则调用者 catch 之后又发现标志位是 true，会误以为还有新的中断）。<br>· <b>为什么进门前要查？</b>如果在调用这个方法之前线程就已经被打断过，应该立刻失败，不该白等。</td></tr>
+<tr><td class="ln">958</td><td class="cd">(!tryAcquire(arg) &amp;&amp; acquire(null, arg, false, true, false, 0L) &lt; 0))</td><td class="an"><b>参数对比 acquire 只改了一个：<code>interruptible</code> 从 false 变成 <code>true</code>。</b><br><code>&lt; 0</code> 是判断「因中断而失败」（<code>cancelAcquire</code> 返回了 <code>CANCELLED</code>）。<br>注意 <code>&amp;&amp;</code> 的短路：<b>如果 <code>tryAcquire</code> 成功了，后面的 <code>acquire</code> 根本不会调用</b>（这也是个快路径）。</td></tr>
+<tr><td class="ln">959</td><td class="cd">throw new InterruptedException();</td><td class="an">抛异常。<b>注意它是「在 acquire 返回之后才抛」</b>——这时候队列已经由 <code>cancelAcquire → cleanQueue</code> 收拾干净了，抛异常是安全的。</td></tr>
+</table>
+
+<table class="ly">
+<tr><td class="ln">979–980</td><td class="cd">public final boolean tryAcquireNanos(int arg, long nanosTimeout)
+    throws InterruptedException {</td><td class="an"><b>限时 + 可中断版。</b>三个结果：拿到（true）、超时（false）、被打断（抛异常）。</td></tr>
+<tr><td class="ln">981–983</td><td class="cd">if (!Thread.interrupted()) {
+    if (tryAcquire(arg))
+        return true;</td><td class="an">进门查中断；然后快路径试一次。</td></tr>
+<tr><td class="ln">984–985</td><td class="cd">if (nanosTimeout &lt;= 0L)
+    return false;</td><td class="an"><b>超时时间 ≤ 0 → 立刻返回 false，连队列都不进。</b>这叫「零等待尝试」，等价于 <code>tryLock(0, unit)</code> 的语义。</td></tr>
+<tr class="key"><td class="ln">986–987</td><td class="cd">int stat = acquire(null, arg, false, true, true,
+        System.nanoTime() + nanosTimeout);</td><td class="an"><b>注意 <code>timed = true</code>，而且 <code>time</code> 传的是「当前时间 + 超时 = 绝对截止时刻」，不是「要等多久」。</b><br><b>为什么用绝对时刻？</b>因为 acquire 的循环可能 park 醒很多次（虚假唤醒、被连接唤醒但抢不到锁又睡回去）。如果传「相对时长」，每次醒来都得重算剩余时间，而且可能因为「每次醒来都重新计时」导致实际等待远超预期。<b>传绝对时刻 = 明确的死线，绝不延后。</b></td></tr>
+<tr><td class="ln">988–992</td><td class="cd">if (stat &gt; 0)
+    return true;
+if (stat == 0)
+    return false;
+}
+throw new InterruptedException();</td><td class="an"><b>三种返回值映射到三种结果：</b><br>· <code>stat &gt; 0</code>（即 1）→ 拿到了 → <code>true</code><br>· <code>stat == 0</code> → 超时 → <code>false</code><br>· 其他（负数，即 <code>CANCELLED</code>）→ 落到最后一行 <code>throw</code> → 被打断<br><b>注意那个 <code>}</code> 的位置</b>：<code>throw</code> 在 <code>if (!Thread.interrupted())</code> 块外面，所以「进门就发现中断」也会走到它。</td></tr>
+</table>
+
+<h3>11.2 独占模式释放：release（第 1006–1012 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">1006</td><td class="cd">public final boolean release(int arg) {</td><td class="an">返回 boolean，表示「是否真的发生了释放」（ReentrantLock 用它决定要不要通知）。</td></tr>
+<tr class="key"><td class="ln">1007</td><td class="cd">if (tryRelease(arg)) {</td><td class="an"><b>问子类：真的放开了吗？</b><br>· 返回 true（比如 state 减到 0 了）→ 需要唤醒下一位<br>· 返回 false（重入只减了一层）→ 什么都不用做</td></tr>
+<tr class="key"><td class="ln">1008</td><td class="cd">signalNext(head);</td><td class="an"><b>解锁的全部动作，就这一行。</b><br><b>为什么传 <code>head</code> 而不是自己？</b>因为要唤醒的是「队首的下一位」，而 head 是哨兵/上一任持有者，<code>head.next</code> 才是真正该被叫醒的人（回顾第 609 行 <code>(s = h.next)</code>）。<br><b>为什么直接操作 head，而不是「找出队首」？</b>因为我刚释放锁，队列结构（head）现在的状态是清晰的、我就是最后一个持有者——不需要复杂查找。</td></tr>
+<tr><td class="ln">1009–1012</td><td class="cd">return true;
+}
+return false;
+}</td><td class="an">返回是否释放成功。上层（比如 ReentrantLock）可能据此做别的事。</td></tr>
+</table>
+
+<h3>11.3 共享模式的 3 个获取 + 1 个释放</h3>
+
+<table class="ly">
+<tr><td class="ln">1025–1027</td><td class="cd">public final void acquireShared(int arg) {
+    if (tryAcquireShared(arg) &lt; 0)
+        acquire(null, arg, true, false, false, 0L);
+}</td><td class="an"><b>和 <code>acquire</code> 结构完全一样，两个区别：</b><br>① 用 <code>tryAcquireShared</code>，判断是 <code>&lt; 0</code>（负数 = 失败，不是 false）<br>② <code>shared = true</code><br><b>参数对照：</b><code>node=null, shared=true, interruptible=false, timed=false</code>。</td></tr>
+<tr><td class="ln">1043–1048</td><td class="cd">public final void acquireSharedInterruptibly(int arg)
+    throws InterruptedException {
+    if (Thread.interrupted() ||
+        (tryAcquireShared(arg) &lt; 0 &amp;&amp;
+         acquire(null, arg, true, true, false, 0L) &lt; 0))
+        throw new InterruptedException();
+}</td><td class="an"><b>可中断的共享获取。</b>结构对着第 955–959 行看就行，只把 <code>false</code> 改成 <code>true</code>、<code>tryAcquire</code> 改成 <code>tryAcquireShared</code> 配合 <code>&lt; 0</code>。<br><b>谁在用这个？</b><code>CountDownLatch.await()</code>（第 229–231 行 <code>sync.acquireSharedInterruptibly(1)</code>）——<b>就是你 <code>Ticket</code> 里第 35 行那一句！</b></td></tr>
+<tr><td class="ln">1067–1082</td><td class="cd">public final boolean tryAcquireSharedNanos(int arg, long nanosTimeout)
+        throws InterruptedException {
+    if (!Thread.interrupted()) {
+        if (tryAcquireShared(arg) &gt;= 0)
+            return true;
+        if (nanosTimeout &lt;= 0L)
+            return false;
+        int stat = acquire(null, arg, true, true, true,
+                           System.nanoTime() + nanosTimeout);
+        if (stat &gt; 0)
+            return true;
+        if (stat == 0)
+            return false;
+    }
+    throw new InterruptedException();
+}</td><td class="an"><b>限时 + 可中断的共享获取。</b>和独占版逐行对应，只多改了 <code>shared = true</code>。<br><b>谁在用？</b><code>CountDownLatch.await(timeout, unit)</code>。</td></tr>
+<tr class="key"><td class="ln">1093–1098</td><td class="cd">public final boolean releaseShared(int arg) {
+    if (tryReleaseShared(arg)) {
+        signalNext(head);
+        return true;
+    }
+    return false;
+}</td><td class="an"><b>共享模式释放，和独占版 <code>release</code> 一模一样。</b><br><b>那共享和独占的区别在哪？</b>不在于「释放时叫醒谁」（都是 <code>signalNext(head)</code>），而在于<b>被叫醒的人拿到之后会继续叫下一个</b>（第 683–684 行 <code>signalNextIfShared</code>）。<b>共享的「传播」是靠「拿到的人接力」实现的，不是靠「释放的人一口气叫醒全部」。</b>这个设计非常省——一次 unpark 就能级联唤醒整条链。<br><b>你一定好奇</b>：<code>CountDownLatch</code> 里 100 个线程在 await，countDown 到 0 时怎么全部唤醒？<br>答：<code>tryReleaseShared</code> 返回 true → <code>signalNext(head)</code> 只叫醒「第一个」。第一个醒来 → <code>tryAcquireShared</code> 看到 state==0 → 返回 1（成功）→ 它执行第 683–684 行 <code>signalNextIfShared(node)</code> → 叫醒第二个 → 第二个醒来也成功 → 也叫第三个 → ……<b>像多米诺骨牌一样，100 个线程陆续全部放行。</b></td></tr>
+</table>
+
+<h2 id="s12"><span class="num">12</span>查询类方法（第 1101–1335 行）</h2>
+
+<p>这一大段（200 多行）全是<b>只读的观察方法</b>——给监控、调试、以及「公平性判断」用的。它们<b>不改队列结构</b>，但都极其小心，因为要读一个随时在被别人改的链表。</p>
+
+<div class="note">
+<span class="lb">读懂这一段的两个关键前提</span>
+<b>① 遍历方向：永远从 <code>tail</code> 往 <code>head</code> 走（靠 <code>prev</code>）。</b>因为 <code>next</code> 可能暂时为 null（入队分两步、出队也分两步）。<code>prev</code> 更可靠。<br>
+<b>② <code>prev == null</code> 是「已出队」的标记。</b>所以「这个人还在排队吗」不是看 head 是不是它，而是看它的 <code>prev</code> 有没有被置空（第 350–354 行的注释）。
+</div>
+
+<table class="ly">
+<tr><td class="ln">1111–1115</td><td class="cd">public final boolean hasQueuedThreads() {
+    for (Node p = tail, h = head; p != h &amp;&amp; p != null; p = p.prev)
+        if (p.status &gt;= 0)
+            return true;
+    return false;
+}</td><td class="an"><b>还有人在排队吗？</b><br>· 从 tail 往 head 走，<code>p != h</code> 表示「还没走到 head」<br>· <b><code>p.status &gt;= 0</code></b> 是关键：<code>&lt; 0</code> 说明这个人已取消，不算「在排队」<br>· 所以它是「<b>有活人在排队</b>」而不是「队列非空」<br><b>注意它已经 <code>final</code> 且是 O(n) 的</b>——队列很长时这个方法很慢，别在高频路径里调。</td></tr>
+<tr><td class="ln">1127–1129</td><td class="cd">public final boolean hasContended() {
+    return head != null;
+}</td><td class="an"><b>「这个同步器历史上有没有发生过竞争？」</b><br>实现简单粗暴：<b>只要 head 被创建过（非 null），就说明曾经有人排队过。</b>因为 head 是惰性初始化的（只有真的有人要排队才会建）。<br><b>这是个「一旦为 true 就永远为 true」的单调量</b>，很适合做监控指标。</td></tr>
+<tr class="key"><td class="ln">1142–1152</td><td class="cd">public final Thread getFirstQueuedThread() {
+    Thread first = null, w; Node h, s;
+    if ((h = head) != null &amp;&amp; ((s = h.next) == null ||
+        (first = s.waiter) == null ||
+        s.prev == null)) {
+        for (Node p = tail, q; p != null &amp;&amp; (q = p.prev) != null; p = q)
+            if ((w = p.waiter) != null)
+                first = w;
+    }
+    return first;
+}</td><td class="an"><b>「队首那个排队的线程是谁？」</b><br><b>快路径：</b>如果 <code>head.next != null</code>、它的 waiter 非空、而且它的 prev 非空（说明它没出队），那它就是答案。<br><b>慢路径（<code>if</code> 里的三个条件任一成立）：</b>说明快路径拿到的信息不可靠，<b>改用「从 tail 一路倒着走到头，最后一个 waiter 非空的节点就是队首」</b>。<br><b>为什么这么绕？</b>注释第 393–398 行解释了：为了帮 GC，出队的节点会被立刻清空字段（<code>waiter = null</code>、<code>prev = null</code>），所以「head.next」这个直观看上去对的位置，可能已经被清空了。倒着遍历能绕过这些空洞。<br><b>为什么正着走不行？</b>因为 <code>next</code> 可能是 null（入队中间态），会提前中断遍历。<b>而 <code>prev</code> 从 tail 出发是完整的</b>（每个节点入队时都先写 prev）。</td></tr>
+<tr><td class="ln">1165–1172</td><td class="cd">public final boolean isQueued(Thread thread) {
+    if (thread == null)
+        throw new NullPointerException();
+    for (Node p = tail; p != null; p = p.prev)
+        if (p.waiter == thread)
+            return true;
+    return false;
+}</td><td class="an"><b>「这个线程在排队吗？」</b>经典的倒序遍历 + 比对 <code>waiter</code>。<br><b>注意 <code>waiter == thread</code> 用的是 <code>==</code>（引用比较）</b>，因为 Thread 对象是唯一的。<br>开头显式抛 <code>NullPointerException</code> 是 JDK 的惯例——早失败、信息明确。</td></tr>
+<tr class="key"><td class="ln">1183–1187</td><td class="cd">final boolean apparentlyFirstQueuedIsExclusive() {
+    Node h, s;
+    return (h = head) != null &amp;&amp; (s = h.next)  != null &amp;&amp;
+    !(s instanceof SharedNode) &amp;&amp; s.waiter != null;
+}</td><td class="an"><b>「排队第一位是独占的锁吗？」</b>注意方法名里的 <code>apparently</code>（<b>大概、看上去</b>）——作者在名字里就承认了「这个判断可能不准」，因为队列随时在变。<br><b>这个方法是给谁用的？最典型的用途是 <code>ReentrantReadWriteLock</code> 防止写锁饥饿</b>：当排第一的是「写锁请求」时，后面的读锁请求就不该插队，否则写锁永远等不到。<br><b>四个条件的含义：</b>① head 存在（有人排过队）② head.next 存在 ③ 它不是 SharedNode（那就是独占）④ 它有 waiter（没出队、是真人在等）。<br><b><code>instanceof SharedNode</code> 就是前面第 489–490 行说的「用类型代替字段」的用法。</b></td></tr>
+<tr class="key"><td class="ln">1232–1239</td><td class="cd">public final boolean hasQueuedPredecessors() {
+    Thread first = null; Node h, s;
+    if ((h = head) != null &amp;&amp; ((s = h.next) == null ||
+        (first = s.waiter) == null ||
+        s.prev == null))
+        first = getFirstQueuedThread();
+    return first != null &amp;&amp; first != Thread.currentThread();
+}</td><td class="an"><b>★ 这个方法就是「公平锁」的核心开关。</b><br>语义：<b>「排在『我』前面还有别人吗？」</b><br>· 返回 <code>false</code> → 没人排在我前面 → <b>可以抢锁（插队）</b><br>· 返回 <code>true</code> → 有人在排队且不是我 → <b>老老实实去排队</b><br><b>公平锁怎么用它？</b>在子类的 <code>tryAcquire</code> 第一行加：<br><pre style="margin:6px 0"><code>if (hasQueuedPredecessors() || !compareAndSetState(0, 1)) return false;</code></pre><b>非公平锁就不加这个判断。</b>这就是 <code>ReentrantLock(true)</code> 和 <code>ReentrantLock()</code> 唯一的实质差别。<br><b>逻辑细节：</b>快路径先看 <code>head.next</code>；如果信息不全（三个条件任一成立），就退到慢路径 <code>getFirstQueuedThread()</code>。<br>最后的 <code>first != Thread.currentThread()</code>：<b>如果队首就是我自己，那就不算「有人排在我前面」</b>——我本来就该拿。</td></tr>
+<tr><td class="ln">1252–1259</td><td class="cd">public final int getQueueLength() {
+    int n = 0;
+    for (Node p = tail; p != null; p = p.prev) {
+        if (p.waiter != null)
+            ++n;
+    }
+    return n;
+}</td><td class="an"><b>队列里有多少个真人。</b>倒序遍历，只数 <code>waiter != null</code> 的（已出队/取消的 waiter 被清成 null 了）。<br><b>注意：这是个「近似值」</b>——遍历过程中队列可能变化。注释第 1243–1251 行说明了这点，这个方法主要是给监控用的。</td></tr>
+<tr><td class="ln">1272–1280</td><td class="cd">public final Collection&lt;Thread&gt; getQueuedThreads() {
+    ArrayList&lt;Thread&gt; list = new ArrayList&lt;&gt;();
+    for (Node p = tail; p != null; p = p.prev) {
+        Thread t = p.waiter;
+        if (t != null)
+            list.add(t);
+    }
+    return list;
+}</td><td class="an"><b>返回所有在排队的线程。</b>注意<b>倒序遍历意味着返回的顺序是「从队尾到队首」</b>，也就是「<b>最晚来的在前</b>」——这和直觉相反。javadoc 里应该说明了，但代码本身不保证顺序。<br>用来做监控/诊断报表很方便。</td></tr>
+<tr><td class="ln">1290–1300</td><td class="cd">public final Collection&lt;Thread&gt; getExclusiveQueuedThreads() {
+    ArrayList&lt;Thread&gt; list = new ArrayList&lt;&gt;();
+    for (Node p = tail; p != null; p = p.prev) {
+        if (!(p instanceof SharedNode)) {
+            Thread t = p.waiter;
+            if (t != null) list.add(t);
+        }
+    }
+    return list;
+}</td><td class="an"><b>只返回「等独占锁」的线程。</b>判断条件是 <code>!(p instanceof SharedNode)</code>——<b>注意是「不是 SharedNode」而不是「是 ExclusiveNode」</b>。这很重要：<code>ConditionNode</code> 也 <code>extends Node</code>，用排除法能把它也算进去。</td></tr>
+<tr><td class="ln">1310–1320</td><td class="cd">public final Collection&lt;Thread&gt; getSharedQueuedThreads() {
+    ArrayList&lt;Thread&gt; list = new ArrayList&lt;&gt;();
+    for (Node p = tail; p != null; p = p.prev) {
+        if (p instanceof SharedNode) {
+            Thread t = p.waiter;
+            if (t != null) list.add(t);
+        }
+    }
+    return list;
+}</td><td class="an">对称的版本，只返回等共享锁的。</td></tr>
+<tr><td class="ln">1331–1335</td><td class="cd">public String toString() {
+    return super.toString()
+    + "[State = " + getState() + ", "
+    + (hasQueuedThreads() ? "non" : "") + "empty queue]";
+}</td><td class="an"><b>调试用字符串。</b>输出形如 <code>java.util.concurrent.CountDownLatch$Sync@1b6d3586[State = 3, nonempty queue]</code>。<br>· <code>super.toString()</code> → <code>类名@哈希码</code><br>· <code>hasQueuedThreads() ? "non" : ""</code> → 有活人就拼出 "nonempty"，否则 "empty"<b>——把 "non" 和 "empty" 拼起来，这个技巧挺俏皮，读的时候别被绕晕。</b><br><b>你在 IDEA 调试时，把变量展开看到的那个字符串就是这个方法生成的。</b></td></tr>
+<tr><td class="ln">1347–1415</td><td class="cd">owns(...) / hasWaiters(...) / getWaitQueueLength(...) / getWaitingThreads(...)</td><td class="an"><b>四个「针对 Condition」的查询方法</b>（注意参数都是 <code>ConditionObject</code>）：<br>· <code>owns(condition)</code>：这个条件属于我这个同步器吗？<br>· 其余三个都要先 <code>if (!owns(condition)) throw new IllegalArgumentException("Not owner")</code>——<b>不属于就直接拒绝</b>。<br>它们本身只是转发给 <code>ConditionObject</code> 的同名方法（第 1790/1809/1829 行）。<b>为什么要绕一层？</b>因为 <code>ConditionObject</code> 是内部类，外面拿不到它的包级方法，所以通过 AQS 转发出去。</td></tr>
+</table>
+
+<h2 id="s13"><span class="num">13</span>ConditionObject 条件变量（第 1431–1842 行）</h2>
+
+<p>这是 AQS 的「第二套队列」。前面讲的 CLH 队列叫 <b>同步队列</b>（抢锁的人），这里的是 <b>条件队列</b>（等条件成立的人）。<b><code>Object.wait()/notify()</code> 就是它的对手。</b></p>
+
+<div class="note">
+<span class="lb">两种队列的对比</span>
+<table class="t" style="margin:8px 0">
+<tr><th>对比项</th><th>同步队列（CLH）</th><th>条件队列（ConditionObject）</th></tr>
+<tr><td>谁在里面</td><td>抢锁没抢到的人</td><td>调了 <code>await()</code> 等条件的人</td></tr>
+<tr><td>链表类型</td><td><b>双向</b>（prev + next），用 CAS 改</td><td><b>单向</b>（只有 <code>nextWaiter</code>），用普通赋值</td></tr>
+<tr><td>为什么这样</td><td>多人并发修改，必须原子</td><td><b>只在持有独占锁时被访问，天然串行，不需要原子</b>（注释第 413–416 行）</td></tr>
+<tr><td>字段</td><td><code>head</code> / <code>tail</code></td><td><code>firstWaiter</code> / <code>lastWaiter</code></td></tr>
+<tr><td>节点类型</td><td><code>ExclusiveNode</code> / <code>SharedNode</code></td><td><code>ConditionNode</code></td></tr>
+<tr><td>怎么进去</td><td><code>acquire</code> 里入队</td><td><code>await()</code> → <code>enableWait</code></td></tr>
+<tr><td>怎么出来</td><td>拿到锁，<code>head = node</code></td><td><code>signal()</code> → <code>enqueue</code>，<b>搬去同步队列</b>再慢慢抢锁</td></tr>
+</table>
+</div>
+
+<h3>13.1 两个字段（第 1434–1436 行）</h3>
+<table class="ly">
+<tr><td class="ln">1431–1432</td><td class="cd">public class ConditionObject implements Condition, java.io.Serializable {
+    private static final long serialVersionUID = 1173984872572414699L;</td><td class="an">它是 <b>非 static 的内部类</b>（所以每个实例都绑定一个 AQS 实例）。实现 <code>Condition</code> 接口，所以能当 <code>Condition</code> 用。</td></tr>
+<tr><td class="ln">1434</td><td class="cd">private transient ConditionNode firstWaiter;</td><td class="an"><b>条件队列的队首。</b>为什么 <code>transient</code>？<b>和 head/tail 一样——队列里是线程，序列化没意义。</b><br>不加 <code>volatile</code>！<b>因为它只在持有独占锁时被读写，天然的锁保护就足够了。</b>这是很关键的观察——省掉 volatile 的读写屏障开销。</td></tr>
+<tr><td class="ln">1436</td><td class="cd">private transient ConditionNode lastWaiter;</td><td class="an"><b>条件队列的队尾。</b>有了它，<code>await()</code> 入队是 O(1)（直接挂在 lastWaiter 后面）。</td></tr>
+</table>
+
+<h3>13.2 signal / signalAll / doSignal（第 1448–1491 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">1448</td><td class="cd">private void doSignal(ConditionNode first, boolean all) {</td><td class="an"><b>把条件队列里的人搬到同步队列。</b><code>all</code> = 搬一个还是搬全部。</td></tr>
+<tr><td class="ln">1449</td><td class="cd">while (first != null) {</td><td class="an">遍历条件队列（沿着 <code>nextWaiter</code> 走）。</td></tr>
+<tr><td class="ln">1450</td><td class="cd">ConditionNode next = first.nextWaiter;</td><td class="an"><b>先保存下一个。</b>因为等会儿 <code>first</code> 会被搬走，它的 <code>nextWaiter</code> 可能被清掉，所以必须提前记下来。<b>这是链表操作的经典防御。</b></td></tr>
+<tr class="key"><td class="ln">1451–1452</td><td class="cd">if ((firstWaiter = next) == null)
+    lastWaiter = null;</td><td class="an"><b>把队首往前挪一格。</b>如果挪完变成 null，说明队列空了，<b>队尾也要置 null</b>——不然会留下一个悬空的 lastWaiter。</td></tr>
+<tr class="key"><td class="ln">1453</td><td class="cd">if ((first.getAndUnsetStatus(COND) &amp; COND) != 0) {</td><td class="an"><b>原子的「清掉 COND 位，并检查原来是不是置着的」。</b><br>· <code>getAndUnsetStatus(COND)</code> 返回<b>旧值</b>，同时把 COND 位清成 0<br>· <code>&amp; COND</code> 从旧值里抠出 COND 位<br>· <code>!= 0</code> 说明「原来确实在等条件」<br><b>为什么要这个判断？</b>因为这个节点可能已经被 <code>signal</code> 过、或者因为中断被取消了。**CAS 式的「只搬一次」保证。**<br>另一种情况：如果这个等待已经被取消（status 变成 CANCELLED 负数），那么 <code>old &amp; COND</code>……嗯，CANCELLED 是 <code>0x80000000</code>，和 <code>COND=2</code> 的与是 0，所以会被正确跳过。</td></tr>
+<tr><td class="ln">1454</td><td class="cd">enqueue(first);</td><td class="an"><b>搬进同步队列！</b>调的就是第 576 行那个 <code>enqueue</code>。<br><b>注意此时发生的事</b>：从这一刻起，这个节点开始用 <code>prev</code> / <code>next</code>（同步队列的字段），而 <code>nextWaiter</code>（条件队列的字段）不再使用。<b>一个节点换了一条队列。</b><br><b>搬过去之后，被唤醒的人并不会立刻拿到锁</b>——它得在同步队列里正常排队，重新竞争锁。这就是为什么 <code>await()</code> 返回之后要重新检查条件（经典的「<b>while 循环包住 await</b>」模式）。</td></tr>
+<tr><td class="ln">1455–1456</td><td class="cd">if (!all)
+    break;</td><td class="an"><code>signal()</code> 只搬一个就停；<code>signalAll()</code> 继续搬完整个队列。</td></tr>
+<tr><td class="ln">1458</td><td class="cd">first = next;</td><td class="an">前进到下一个。</td></tr>
+</table>
+
+<table class="ly">
+<tr><td class="ln">1470–1476</td><td class="cd">public final void signal() {
+    ConditionNode first = firstWaiter;
+    if (!isHeldExclusively())
+        throw new IllegalMonitorStateException();
+    if (first != null)
+        doSignal(first, false);
+}</td><td class="an"><b><code>signal()</code>：唤醒一个等待者。</b><br>· <b>必须先检查 <code>isHeldExclusively()</code>！</b>不持有独占锁就调 signal 是非法的（抛 <code>IllegalMonitorStateException</code>）——这和 <code>Object.notify()</code> 必须持有 monitor 的规则一致。<br>· 先读 <code>firstWaiter</code> <b>再</b>检查持锁，这个顺序在 javadoc 里说明了（为了保证正确性，读和检查的顺序有讲究）。<br>· <b>只唤醒一个</b>（<code>all = false</code>）。</td></tr>
+<tr><td class="ln">1485–1491</td><td class="cd">public final void signalAll() {
+    ConditionNode first = firstWaiter;
+    if (!isHeldExclusively())
+        throw new IllegalMonitorStateException();
+    if (first != null)
+        doSignal(first, true);
+}</td><td class="an">唯一的区别是 <code>all = true</code>，把条件队列<b>全部搬空</b>。<br><b><code>signal</code> vs <code>signalAll</code> 怎么选？</b>和 <code>notify</code> / <code>notifyAll</code> 的取舍一样：<code>signal</code> 效率高但有风险（万一只唤醒的那个条件不满足又睡了，其他能干活的人就永远醒不来）；<code>signalAll</code> 安全但会引起「惊群」（大量线程醒来又发现不满足又睡回去）。</td></tr>
+</table>
+
+<h3>13.3 enableWait —— 入条件队列并释放锁（第 1495–1517 行）</h3>
+
+<table class="ly">
+<tr><td class="ln">1501</td><td class="cd">private int enableWait(ConditionNode node) {</td><td class="an">返回 <code>savedState</code>：<b>保存的同步状态</b>。用途见下面第 1511 行。</td></tr>
+<tr><td class="ln">1502</td><td class="cd">if (isHeldExclusively()) {</td><td class="an">必须持有独占锁才能 await。这个检查在 <b>真正的等待动作之前</b>，所以失败时什么都没做。</td></tr>
+<tr><td class="ln">1503</td><td class="cd">node.waiter = Thread.currentThread();</td><td class="an">记录线程（和同步队列一样，用于 unpark）。</td></tr>
+<tr class="key"><td class="ln">1504</td><td class="cd">node.setStatusRelaxed(COND | WAITING);</td><td class="an"><b>★ 一次赋值同时表达两件事：</b><code>COND=2</code> 表示「在条件队列」，<code>WAITING=1</code> 表示「需要被唤醒」。合起来 <code>status == 3</code>。<br><b>这就是新版位图设计的好处</b>——老版这里得在几个常量之间来回倒腾。<br>用 <code>setStatusRelaxed</code>（无屏障写）因为它还没进同步队列，不需要别人立刻看见。</td></tr>
+<tr><td class="ln">1505–1510</td><td class="cd">ConditionNode last = lastWaiter;
+if (last == null)
+    firstWaiter = node;
+else
+    last.nextWaiter = node;
+lastWaiter = node;</td><td class="an"><b>标准的「尾插」单向链表入队。</b>四条分支覆盖两种情况：<br>· 队列空 → node 就是 firstWaiter<br>· 队列非空 → 挂在 lastWaiter 后面<br>· 无论哪种，node 都成为新 lastWaiter<br><b>注意全是普通赋值，没有任何 CAS</b>——因为持有锁，不会有并发。</td></tr>
+<tr class="key"><td class="ln">1511</td><td class="cd">int savedState = getState();</td><td class="an"><b>★ 保存当前状态。</b>为什么？ReentrantLock 允许重入——如果我已经重入了 3 次（state == 3），<code>await</code> 时得把锁<b>完全放开</b>（不然别人永远进不来），但醒来后必须<b>恢复成 3 次</b>，否则我就丢了 2 层重入计数。</td></tr>
+<tr class="key"><td class="ln">1512–1513</td><td class="cd">if (release(savedState))
+    return savedState;</td><td class="an"><b>★ 释放锁，让出独占权。</b><code>release(savedState)</code> 会调 <code>tryRelease</code> 把 state 减到 0、并唤醒同步队列的下一位。<br><b>注意 <code>release(savedState)</code> 的参数</b>——传的是保存的 state，语义是「完全释放」。<br>返回 <code>savedState</code> 给 <code>await()</code>，等会儿醒来用它恢复。</td></tr>
+<tr class="key"><td class="ln">1515–1516</td><td class="cd">node.status = CANCELLED; // lock not held or inconsistent
+throw new IllegalMonitorStateException();</td><td class="an"><b>没持锁，或者 <code>release</code> 失败（状态不一致）→ 标记节点取消并抛异常。</b><br><b>为什么要标记节点？</b>因为第 1504–1510 行可能已经把节点挂进条件队列了。如果就这么抛异常走了，<b>队列里会留一个永远不会被唤醒的僵尸节点</b>，而它占着 <code>firstWaiter/lastWaiter</code> 的位置。<b>标记成 CANCELLED 后，后面的 <code>signal</code> 会跳过它</b>（第 1453 行的条件不成立）、<code>unlinkCancelledWaiters</code> 也会把它摘掉。</td></tr>
+</table>
+
+<h3>13.4 await 的骨架（第 1607–1645 行，以 await() 为例）</h3>
+
+<table class="ly">
+<tr><td class="ln">1607–1609</td><td class="cd">public final void await() throws InterruptedException {
+    if (Thread.interrupted())
+        throw new InterruptedException();</td><td class="an"><b>进门先查中断。</b>和 <code>acquireInterruptibly</code> 一样的惯例：<b>先清标志再抛异常。</b></td></tr>
+<tr><td class="ln">1610–1611</td><td class="cd">ConditionNode node = new ConditionNode();
+int savedState = enableWait(node);</td><td class="an"><b>造节点 + 入条件队列 + 释放锁。</b>执行完这一行，<b>我已经不持有锁了</b>——这就是为什么 <code>await()</code> 必须在 <code>while</code> 循环里用：醒来时条件可能已经不成立了。</td></tr>
+<tr><td class="ln">1612</td><td class="cd">LockSupport.setCurrentBlocker(this);</td><td class="an"><b>设置「阻塞标识」，只影响诊断信息</b>（jstack 会显示 <code>waiting on condition</code>）。<br>和 <code>park(this)</code> 里的 <code>this</code> 不同——这里传的是 <code>ConditionObject</code> 自己，语义是「我在等这个条件」。</td></tr>
+<tr><td class="ln">1613</td><td class="cd">boolean interrupted = false, cancelled = false, rejected = false;</td><td class="an">三个标志：<br>· <code>interrupted</code>：被打断了（<b>但不立刻退出</b>，要先抢回锁，保证锁不丢）<br>· <code>cancelled</code>：等待被取消了<br>· <code>rejected</code>：<b>这个用于 ForkJoinPool 场景</b>——当 <code>ManagedBlocker</code> 被拒绝时用</td></tr>
+<tr class="key"><td class="ln">1614</td><td class="cd">while (!canReacquire(node)) {</td><td class="an"><b>★ 核心循环：一直等，直到「我这个节点已经搬进同步队列」。</b><br><code>canReacquire(node)</code> = <code>node.prev != null &amp;&amp; isEnqueued(node)</code>（第 1525–1528 行）——<b>意思是「有人 signal 了我，把我搬去同步队列了」</b>。<br>循环体（第 1615–1631 行）做的事情是：park 等待 / 检查中断 / 处理 ForkJoinPool 等情况。</td></tr>
+<tr><td class="ln">1632</td><td class="cd">LockSupport.setCurrentBlocker(null);</td><td class="an">清掉阻塞标识（不再等条件了）。</td></tr>
+<tr><td class="ln">1633</td><td class="cd">node.clearStatus();</td><td class="an">把 status 清成 0，为下一阶段（抢锁）做准备。</td></tr>
+<tr class="key"><td class="ln">1634</td><td class="cd">acquire(node, savedState, false, false, false, 0L);</td><td class="an"><b>★ 复用节点，重新抢锁！</b><br><b>这里就是那个「<code>node</code> 参数不为 null」的唯一场景</b>（回顾第 628 行的 javadoc：<code>null unless a reacquiring Condition</code>）。<br>· <code>node</code> → 我在条件队列里用的那个节点，现在已经在同步队列里了，直接复用<br>· <code>arg = savedState</code> ← <b>关键！重入次数在这里恢复</b>（<code>tryAcquire(savedState)</code> 会把 state 设回 3）<br>· <code>interruptible = false</code> → <b>抢锁阶段不可中断</b>。为什么？<b>因为「已经等待结束了、正在抢锁」这个中间状态没法安全地中断</b>——如果在这里抛异常，锁就丢了。<br>· <code>timed = false</code> → 抢锁阶段不限时（<code>awaitNanos</code> 的超时只管「等条件」那一段）</td></tr>
+<tr><td class="ln">1635–1641</td><td class="cd">if (interrupted) {
+    ...Thread.currentThread().interrupt();...
+}</td><td class="an"><b>拿到锁之后再处理中断标志</b>（恢复标志或抛异常）。<b>顺序很重要：先确保锁到手，再报告中断。</b></td></tr>
+</table>
+
+<div class="tip">
+<span class="lb">为什么 await 必须被 while 包住</span>
+<pre style="margin:6px 0"><code>// 错误写法
+if (!condition) lock.lock(); try { if (!condition) cond.await(); } ...
+// 正确写法
+lock.lock();
+try {
+    while (!condition) {       // ← 必须 while！
+        cond.await();
+    }
+    // 到这里 condition 一定成立
+} finally { lock.unlock(); }</code></pre>
+<b>三个原因：</b><br>
+① <b>signal 只是「搬队列」，不代表「条件成立」</b>。第 1454 行 <code>enqueue(first)</code> 只是把人挪到同步队列，它还要重新排队抢锁，这期间条件可能又被别人改回不成立。<br>
+② <b>被唤醒 ≠ 只有你能被唤醒</b>。<code>signalAll</code> 会唤醒所有人，抢到锁之后得自己重新确认。<br>
+③ <b>可能存在虚假唤醒（spurious wakeup）</b>。操作系统层面的 park 可能无缘无故返回，Java 不保证只在该唤醒时唤醒。
+</div>
+<h2 id="s14"><span class="num">14</span>实战：用你的 Ticket + CountDownLatch 全程走一遍</h2>
+
+<p>现在把所有零件装起来，走一遍你自己代码里的真实场景。目标是让你<b>对着 IDEA 的调试器也能预判下一步</b>。</p>
+
+<h3>14.1 CountDownLatch 是怎么「继承」AQS 的（第 155–200 行）</h3>
+
+<p>先看关键事实：<b>CountDownLatch 只有 315 行，其中所有并发逻辑都是 AQS 提供的。</b>它自己写的东西不到 25 行。</p>
+
+<table class="ly">
+<tr><td class="ln">155</td><td class="cd">public class CountDownLatch {</td><td class="an">注意：<b>它没有 extends AQS</b>。</td></tr>
+<tr><td class="ln">160</td><td class="cd">private static final class Sync extends AbstractQueuedSynchronizer {</td><td class="an"><b>★ 真身在这里：内部类 <code>Sync</code> 继承 AQS。</b><br>这是<b>组合优于继承</b>的标准做法：<br>· 不把 <code>getState()</code>、<code>acquire()</code> 等 AQS 方法暴露给用户（否则用户能乱调用破坏状态）<br>· 对外只暴露 <code>countDown()</code> / <code>await()</code> 这种语义明确的方法<br>· <code>ReentrantLock</code>、<code>Semaphore</code>、<code>ThreadPoolExecutor</code> 全都这么做</td></tr>
+<tr><td class="ln">163–165</td><td class="cd">Sync(int count) {
+    setState(count);
+}</td><td class="an"><b>★ 用 AQS 的 state 存「还剩几个没完成」。</b><br><code>setState</code> 就是第 540 行那个 protected 方法。<br><b>语义映射：</b>state == 3 → 还有 3 个线程没 countDown。</td></tr>
+<tr><td class="ln">167–169</td><td class="cd">int getCount() {
+    return getState();
+}</td><td class="an">对外提供读数（<code>CountDownLatch.getCount()</code> 就转发给它）。</td></tr>
+<tr class="key"><td class="ln">171–173</td><td class="cd">protected int tryAcquireShared(int acquires) {
+    return (getState() == 0) ? 1 : -1;
+}</td><td class="an"><b>★ 共享模式钩子：只有 1 行。</b><br>「state == 0（都完成了）就返回 1（放行），否则返回 -1（排队）」。<br><b>这个 <code>-1</code> 就是「负数 = 失败」的约定</b>，会被第 670 行 <code>tryAcquireShared(arg) &gt;= 0</code> 判为失败，进而走进 <code>acquire</code> 大循环去排队。<br><b>注意参数 <code>acquires</code> 完全没用到</b>——CountDownLatch 不区分「拿几个」，就是「0 或 1」。</td></tr>
+<tr class="key"><td class="ln">175–185</td><td class="cd">protected boolean tryReleaseShared(int releases) {
+    // Decrement count; signal when transition to zero
+    for (;;) {
+        int c = getState();
+        if (c == 0)
+            return false;
+        int nextc = c - 1;
+        if (compareAndSetState(c, nextc))
+            return nextc == 0;
+    }
+}</td><td class="an"><b>★ 共享模式释放钩子：CAS 自旋把 state 减 1。</b><br>逐行：<br>· <code>for(;;)</code> → CAS 循环（<b>因为可能多个线程同时 countDown</b>）<br>· <code>c = getState()</code> → 读当前计数<br>· <code>if (c == 0) return false</code> → 已经到 0 了，无事可做（<b>也防止减成负数</b>）<br>· <code>nextc = c - 1</code> → 算新值<br>· <code>compareAndSetState(c, nextc)</code> → <b>原子地「如果还是 c 就改成 nextc」</b>。这就是 AQS 第 555 行的 <code>compareAndSetState</code>，底层是 <code>U.compareAndSetInt</code>。<br>· 成功了 → <b><code>return nextc == 0</code></b> ← 这行是精髓：<br>　· 如果减完变成 0 → 返回 true → <b>触发 <code>signalNext(head)</code> 唤醒第一个等待者</b><br>　· 如果减完还不是 0 → 返回 false → 什么都不做<br><b>「只有在最后一个 countDown 时才唤醒」——这就是 CountDownLatch 的全部逻辑。</b></td></tr>
+<tr><td class="ln">188</td><td class="cd">private final Sync sync;</td><td class="an">组合持有。</td></tr>
+<tr><td class="ln">197–200</td><td class="cd">public CountDownLatch(int count) {
+    if (count &lt; 0) throw new IllegalArgumentException("count &lt; 0");
+    this.sync = new Sync(count);
+}</td><td class="an">构造时创建 <code>Sync</code>，把计数写进 AQS 的 state。</td></tr>
+<tr><td class="ln">229–231</td><td class="cd">public void await() throws InterruptedException {
+    sync.acquireSharedInterruptibly(1);
+}</td><td class="an"><b>★ <code>await()</code> 只有一行：调 AQS 第 1043 行那个 <code>acquireSharedInterruptibly(1)</code>。</b><br><b>你的 <code>Ticket.java:35</code> 执行的就是这一行。</b></td></tr>
+<tr><td class="ln">289–291</td><td class="cd">public void countDown() {
+    sync.releaseShared(1);
+}</td><td class="an"><b>★ <code>countDown()</code> 只有一行：调 AQS 第 1093 行那个 <code>releaseShared(1)</code>。</b><br><b>你的 <code>Ticket.java:60</code> 执行的就是这一行。</b></td></tr>
+</table>
+
+<h3>14.2 主线程执行 <code>latch.await()</code> 的完整轨迹</h3>
+
+<p>场景：`Ticket.java:29` 是 <code>new CountDownLatch(3)</code>，主线程走到第 35 行 <code>latch.await()</code>。<b>此时 3 个 seller 线程还在抢票，state 还是 3（一个都没 countDown）。</b></p>
+
+<p>下面是主线程的<b>调用栈逐层展开</b>（括号里是行号都可就地对照）：</p>
+
+<table class="t">
+<tr><th style="width:5%">步</th><th style="width:40%">调用</th><th>发生了什么</th></tr>
+<tr><td><b>1</b></td><td class="mono">Ticket.java:35<br>latch.await()</td><td>主线程进入等待</td></tr>
+<tr><td><b>2</b></td><td class="mono">CountDownLatch.java:229<br>await()</td><td>转发</td></tr>
+<tr><td><b>3</b></td><td class="mono">CountDownLatch.java:230<br>sync.acquireSharedInterruptibly(1)</td><td>转发</td></tr>
+<tr><td><b>4</b></td><td class="mono">AQS.java:1043–1045<br>acquireSharedInterruptibly(1)</td><td>① <code>Thread.interrupted()</code> → false（没被中断）<br>② 短路求值，进入下一项</td></tr>
+<tr><td><b>5</b></td><td class="mono">CountDownLatch.java:171<br>tryAcquireShared(1)</td><td><b>读 <code>getState()</code> → 3</b>（还有 3 个没完成）<br>→ 返回 <b>-1</b>（失败）</td></tr>
+<tr><td><b>6</b></td><td class="mono">AQS.java:1047<br>acquire(null, 1, <b>true</b>, true, false, 0L)</td><td><b>进入 90 行主循环。</b>参数：<code>shared=true</code>（共享）、<code>interruptible=true</code>、<code>timed=false</code></td></tr>
+<tr><td><b>7</b></td><td class="mono">AQS.java:638–641</td><td>初始化：<code>current</code>=主线程，<code>spins=0</code>，<code>postSpins=0</code>，<code>interrupted=false</code>，<code>first=false</code>，<code>pred=null</code>，<code>node=null</code></td></tr>
+<tr><td><b>8</b></td><td class="mono">AQS.java:656<br>（第 1 圈）</td><td><code>!first</code>=true → 执行赋值 <code>pred = (node==null) ? null : ...</code> = <b>null</b> → 后面 <code>!= null</code> 为假 → <b>整个 if 块跳过</b>，<code>first</code> 仍是 false</td></tr>
+<tr><td><b>9</b></td><td class="mono">AQS.java:666–672</td><td><code>pred == null</code> → 成立 → <b>尝试拿锁</b>：调 <code>tryAcquireShared(1)</code> → 又返回 -1 → <code>acquired = false</code></td></tr>
+<tr><td><b>10</b></td><td class="mono">AQS.java:691–695</td><td><code>node == null</code> → <b>创建 <code>new SharedNode()</code></b>（因为是共享模式）</td></tr>
+<tr><td><b>11</b></td><td class="mono">AQS.java:699–705<br>（第 2 圈）</td><td><code>pred == null</code> → <b>入队</b>：<br>· <code>node.waiter = 主线程</code><br>· <code>t = tail</code>（假设队列还空 → null）<br>· <code>node.setPrevRelaxed(null)</code><br>· <code>tryInitializeHead()</code> → <b>创建哑结点</b>，<code>head = tail = 哑结点</code><br>· 循环回来 → 这圈 <code>t = tail</code> 非空 → <code>casTail</code> 成功 → <code>t.next = node</code> → <b>入队完成</b></td></tr>
+<tr><td><b>12</b></td><td class="mono">AQS.java:656<br>（第 3 圈）</td><td><code>pred = node.prev</code> = 哑结点（非 null）→ 判断 <code>head == pred</code> → <b>true！<code>first = true</code></b> → 整个 if 块跳过<br><b>翻译：我现在是队首了，有资格拿锁。</b></td></tr>
+<tr><td><b>13</b></td><td class="mono">AQS.java:666–672</td><td><code>first == true</code> → <b>再试一次拿锁</b> → <code>tryAcquireShared</code> 还是 -1（state 还是 3）→ 失败</td></tr>
+<tr><td><b>14</b></td><td class="mono">AQS.java:706–708</td><td><code>first &amp;&amp; spins != 0</code>？<code>spins</code> 还是 0 → <b>不成立</b>（新人没有自旋特权）</td></tr>
+<tr><td><b>15</b></td><td class="mono">AQS.java:709–710</td><td><code>node.status == 0</code> → 成立 → <b><code>node.status = WAITING</code></b>（标记「我要睡了，请叫我」）</td></tr>
+<tr><td><b>16</b></td><td class="mono">AQS.java:711–715</td><td>再转一圈，所有 <code>else if</code> 都不成立（<code>status</code> 非 0 了）→ <b><code>LockSupport.park(this)</code></b><br><b>★ 主线程在这里睡着（状态变为 WAITING）</b></td></tr>
+<tr><td colspan="3" style="background:var(--bg3);text-align:center;font-weight:600">—— 主线程挂起，调度器切到 seller 线程 ——</td></tr>
+<tr><td><b>17</b></td><td class="mono">Ticket.java:60<br>latch.countDown()</td><td>某个 seller 抢完票，进 <code>finally</code> 块</td></tr>
+<tr><td><b>18</b></td><td class="mono">CountDownLatch.java:290 → AQS:1093<br>releaseShared(1)</td><td>转发</td></tr>
+<tr><td><b>19</b></td><td class="mono">CountDownLatch.java:175<br>tryReleaseShared(1)</td><td>CAS 把 state 从 3 减到 2 → <b><code>return 2 == 0</code> → false</b></td></tr>
+<tr><td><b>20</b></td><td class="mono">AQS.java:1094</td><td><code>if (tryReleaseShared(arg))</code> 为 false → <b>不唤醒任何人</b>（还有人在干活呢）</td></tr>
+<tr><td><b>21</b></td><td class="mono">AQS.java:1098<br>return false</td><td>返回。<b>主线程继续睡。</b></td></tr>
+<tr><td colspan="3" style="background:var(--bg3);text-align:center;font-weight:600">—— 第 2 个 seller 结束，state: 2 → 1，同样不唤醒 ——</td></tr>
+<tr><td><b>22</b></td><td class="mono">CountDownLatch.java:175<br>（第 3 次）</td><td>CAS 把 state 从 1 减到 0 → <b><code>return 0 == 0</code> → true</b>！</td></tr>
+<tr><td><b>23</b></td><td class="mono">AQS.java:1095<br>signalNext(head)</td><td><b>★ 开始唤醒。</b><code>h = head</code>（哑结点）<br>· <code>h != null</code> ✓<br>· <code>(s = h.next) != null</code> ✓（就是主线程那个 SharedNode）<br>· <code>s.status != 0</code> ✓（是 WAITING=1）<br>→ 三个条件全成立，进入 <code>{}</code></td></tr>
+<tr><td><b>24</b></td><td class="mono">AQS.java:610</td><td><code>s.getAndUnsetStatus(WAITING)</code> → <b>把主线程节点的 WAITING 位清掉</b>（原子操作）</td></tr>
+<tr><td><b>25</b></td><td class="mono">AQS.java:611</td><td><code>LockSupport.unpark(主线程)</code> → <b>给主线程发一个许可</b></td></tr>
+<tr><td><b>26</b></td><td class="mono">AQS.java:720<br>（主线程在 park 处返回）</td><td><code>node.clearStatus()</code> → status 清成 0</td></tr>
+<tr><td><b>27</b></td><td class="mono">AQS.java:721</td><td><code>Thread.interrupted()</code> → false → <code>interrupted</code> 还是 false → <code>interruptible &amp;&amp; ...</code> 不成立 → <b>不 break</b></td></tr>
+<tr><td><b>28</b></td><td class="mono">AQS.java:656<br>（新一轮）</td><td>重新判断：<code>head</code> 还是哑结点，<code>node.prev</code> 还是哑结点 → <b><code>head == pred</code> → <code>first = true</code></b></td></tr>
+<tr><td><b>29</b></td><td class="mono">AQS.java:670<br>tryAcquireShared(1)</td><td><b>读 state → 0！</b>→ 返回 <b>1</b>（≥ 0）→ <code>acquired = true</code></td></tr>
+<tr><td><b>30</b></td><td class="mono">AQS.java:678–682</td><td><code>first == true</code> → <b>出队</b>：<br>· <code>node.prev = null</code>（断开前驱）<br>· <code>head = node</code>（head 后移，我成为新的哨兵）<br>· <code>pred.next = null</code>（老哨兵彻底孤立 → 可被 GC）<br>· <code>node.waiter = null</code></td></tr>
+<tr><td><b>31</b></td><td class="mono">AQS.java:683–684</td><td><code>shared</code> 为 true → <code>signalNextIfShared(node)</code><br>→ 检查 <code>node.next</code>：<b>是 null</b>（没人排在我后面）→ <b>什么都不做</b><br><small>（如果有别的线程也在 await，这里就会把它也唤醒 → 它也会成功 → 它也叫下一个 → 级联唤醒）</small></td></tr>
+<tr><td><b>32</b></td><td class="mono">AQS.java:685–688</td><td><code>interrupted</code> 是 false → 跳过<br><b><code>return 1</code></b>（成功）</td></tr>
+<tr><td><b>33</b></td><td class="mono">AQS.java:1047</td><td><code>acquire(...) &lt; 0</code>？1 不小于 0 → 条件为假 → <b>不抛异常</b></td></tr>
+<tr><td><b>34</b></td><td class="mono">CountDownLatch.java:231</td><td>方法返回</td></tr>
+<tr><td><b>35</b></td><td class="mono">Ticket.java:35 → 39</td><td><b><code>latch.await()</code> 返回，主线程继续执行，打印 <code>=== 主线程结束 ===</code></b></td></tr>
+</table>
+
+<div class="warn">
+<span class="lb">对照你的代码复习一遍（重点）</span>
+<b>注意你的 <code>Ticket.java</code> 现在有个坑：</b>第 29 行是 <code>new CountDownLatch(3)</code>，
+但第 31、32 行（B、C 两个 seller）<b>被注释掉了</b>。只有一个线程会 <code>countDown()</code>，
+所以 state 只会从 3 变成 2，<b>永远到不了 0</b> → 上面第 22~35 步永远不会发生 →
+<b>主线程永久 park 在第 16 步。</b><br><br>
+<b>两个改法：</b><br>
+· <b>推荐</b>：把第 31、32 行放开（三个 seller 抢同一张票，还能顺便看到 CAS 失败重试）<br>
+· 或者：把第 29 行的 <code>3</code> 改成 <code>1</code>
+</div>
+
+<h3>14.3 在 IDEA 里验证上面的推演</h3>
+
+<p>把断点打在这几个位置，按 <code>F7</code>（Step Into）单步走，你会看到和上面表格<b>完全一致</b>的路径：</p>
+
+<table class="t">
+<tr><th style="width:42%">断点</th><th>看什么</th></tr>
+<tr><td class="mono">AQS.java:655（<code>for (;;)</code>）</td><td><b>最有价值的一个断点。</b>每按一次 F7 就是「循环转一圈」。用 <b>Variables 面板</b>盯住 <code>first</code>、<code>pred</code>、<code>node</code>、<code>node.status</code>、<code>spins</code> 这 5 个值的变化。<br><b>注意：</b>循环会转很多次，用 <b>「Run to Cursor」</b>（<code>Alt+F9</code>）跳过前面几圈更高效。</td></tr>
+<tr><td class="mono">AQS.java:709</td><td>观察 <code>node.status</code> 从 0 变成 <code>1</code>（WAITING）</td></tr>
+<tr><td class="mono">AQS.java:715（<code>park</code>）</td><td><b>确认 main 线程在此挂起。</b>此时去 IDEA 的 <b>Threads 面板</b>，会看到 main 显示为 <code>WAITING</code>，堆栈停在 park</td></tr>
+<tr><td class="mono">AQS.java:609</td><td><code>signalNext</code> 的三个条件逐个展开看：<code>h</code>、<code>s = h.next</code>、<code>s.status</code></td></tr>
+<tr><td class="mono">AQS.java:677</td><td>看 <code>acquired</code> 从 false 变 true 的那一刻</td></tr>
+<tr><td class="mono">CountDownLatch.java:182</td><td><b>看 <code>compareAndSetState(c, nextc)</code> 的成功/失败</b>（多开几个 seller 线程时会看到失败重试）</td></tr>
+<tr><td class="mono">CountDownLatch.java:183</td><td>看 <code>return nextc == 0</code> 从 false 变 true 的那个临界点——<b>唤醒的总开关</b></td></tr>
+</table>
+
+<div class="note">
+<span class="lb">⚠️ 调试前提提醒（和之前说的一致）</span>
+要让 <code>F7</code> 能进 JDK 并<b>行号完全对齐</b>，运行/调试时 Project SDK 必须是<b>带 <code>src.zip</code> 的原生 <code>17</code></b>。用那个「17 + OpenJDK28 源码」的 SDK 调试，<b>行号会错位</b>。<br>
+另外检查 <code>Settings → Build, Execution, Deployment → Debugger → Stepping</code>：
+「Do not step into the classes」里<b>不要</b>有 <code>java.*</code> / <code>jdk.*</code>，并<b>取消勾选</b>「Skip simple getters」（否则 <code>getState()</code> 会被直接跳过，你就看不到关键读数了）。
+</div>
+
+<h2 id="s15"><span class="num">15</span>常见疑问 FAQ</h2>
+
+<h3>Q1. 为什么需要一个「哑结点（dummy head）」？不能 head 直接指向第一个排队的人吗？</h3>
+<p><b>因为 CLH 队列的每个节点必须有一个可靠的「前驱」。</b></p>
+<p>如果把 head 直接指向第一个排队者，那第一个排队者的 <code>prev</code> 就是 null——而 null 在 AQS 里的语义是「<b>我已出队</b>」（第 350–354 行的注释就是这么说的）。<b>语义冲突了。</b></p>
+<p>有了哑结点：</p>
+<ul>
+<li>第一个排队者的 <code>prev</code> 指着哑结点（非 null）→ 语义清晰：「我还在队列里」</li>
+<li>「<b>我是不是队首</b>」变成统一的判断 <code>head == node.prev</code>（第 657 行）</li>
+<li>唤醒逻辑统一：永远调 <code>signalNext(head)</code>，找 <code>head.next</code>（第 609 行），不用区分「有没有人排队」</li>
+<li>出队也统一：<code>head = node</code>（第 680 行），老 head 自然被孤立</li>
+</ul>
+<p>注释第 400–404 行还说明：<b>哑结点是惰性创建的</b>——「不在构造函数里创建，因为如果从来没竞争过，那就是白费力气」。</p>
+
+<h3>Q2. 为什么 CANCELLED 必须是 0x80000000（负数）？</h3>
+<p><b>为了让判断「是否已取消」变成一条最廉价的 CPU 指令。</b></p>
+<p>代码里到处都是这种判断：</p>
+<pre><code>if (pred.status &lt; 0) { cleanQueue(); ... }      // 第 658 行
+if (q.status &lt; 0) { ... }                       // 第 740 行
+if (s.status &lt; 0) ...                           // 第 738 行
+if (t.status &lt; 0) ...                           // 第 585 行</code></pre>
+<p><b><code>x &lt; 0</code> 在 CPU 上就是「检查符号位」，一条指令、一个周期。</b></p>
+<p>如果 CANCELLED 是正数，你就得写 <code>x == CANCELLED</code> 或者 <code>(x &amp; CANCELLED_BIT) != 0</code>——多一次比较或者位运算。而且 <code>&lt; 0</code> 天然能容纳「所有负数都是取消」这个将来可能的扩展。</p>
+<p>同理 <code>WAITING = 1</code> 带 <code>must be 1</code> 注释，是因为代码用 <code>getAndUnsetStatus(WAITING)</code> 做 <code>old &amp; ~1</code>，<b>必须保证 WAITING 只占最低那一位</b>。</p>
+
+<h3>Q3. Node 上为什么存 <code>Thread waiter</code>，而不是别的？出队时为什么要置 null？</h3>
+<p><b>存它就是为了一件事：<code>LockSupport.unpark(s.waiter)</code>（第 611 行）。</b>没有别的用途。</p>
+<p><b>为什么出队/取消时要置 null？两个原因：</b></p>
+<ol>
+<li><b>帮 GC。</b>注释第 390–393 行明确说了：「为了改善可垃圾回收性，不在链上的节点字段是 null」，「离开链表的节点字段尽快置空」。<b>读者 <code>Ticket</code> 里 10000 次循环创建 10000 张票，如果节点不清理，Thread 对象会一直堆着。</b></li>
+<li><b>它同时是「还在队列里吗」的判据。</b>看第 1255 行 <code>getQueueLength()</code>：「只数 <code>waiter != null</code> 的」——<b>一个 waiter 为 null 的节点就不算活人了。</b></li>
+</ol>
+<p><b>为什么它不用 volatile？</b>注释第 424–426 行解释了：对 <code>waiter</code> 的写永远被夹在其他的原子操作之间（比如「先写 waiter，再 CAS tail」），所以它天然被那些原子操作的内存屏障保护，不需要自己再声明 volatile。<b>这是一个很精细的开销节省。</b></p>
+
+<h3>Q4. 公平锁和非公平锁在 AQS 里体现在哪？</h3>
+<p><b>只有一个地方：子类的 <code>tryAcquire</code> 里要不要调 <code>hasQueuedPredecessors()</code>。</b></p>
+<pre><code>// 非公平锁（默认）—— ReentrantLock.NonfairSync
+final boolean initialTryLock() {
+    // 直接抢！不管队列里有没有人
+    if (compareAndSetState(0, 1)) { ... return true; }
+    ...
+}
+
+// 公平锁 —— ReentrantLock.FairSync
+final boolean initialTryLock() {
+    if (getState() == 0) {
+        if (!hasQueuedPredecessors() &amp;&amp; compareAndSetState(0, 1)) {   // ← 多了这个
+            setExclusiveOwnerThread(Thread.currentThread());
+            return true;
+        }
+    } ...
+}</code></pre>
+<p><b><code>hasQueuedPredecessors()</code>（第 1232 行）返回「排在我前面的还有别人吗」。</b>公平锁靠它拒绝插队。</p>
+<p><b>但注意：AQS 本身仍然是允许插队的</b>——第 666 行 <code>if (first || pred == null)</code> 里的 <code>pred == null</code> 就是「还没入队也可以试试」。公平锁只是<b>在它自己的钩子里把插队的门口堵上了</b>。<b>这是「框架提供机制，子类提供策略」的又一个例子。</b></p>
+
+<h3>Q5. <code>spins</code> / <code>postSpins</code> 到底在防什么？</h3>
+<p><b>防「饥饿」（starvation）。</b></p>
+<p>场景：你现在是队首了，被 unpark 醒过来。但就在你从「醒来」到「调用 tryAcquire」这几十纳秒里，<b>可能又来了一个新线程，它直接 <code>tryAcquire</code> 成功了（插队）</b>。你一看没抢到，只好又标 WAITING 睡回去。</p>
+<p>如果每次都这样，你就永远拿不到锁。</p>
+<p><b>AQS 的补偿：每次被唤醒后，先别急着睡，原地自旋几次（<code>spins</code>），提高抢到的概率。</b>而且如果这次还是没抢到（又被插队了），下次醒来给你<span class="u">双倍</span>的自旋次数（第 713 行 <code>postSpins &lt;&lt; 1 | 1</code>），一直翻到约 256 次。</p>
+<p><b>为什么会翻倍而不是固定值？</b>因为「又被插队」本身就是信号——说明竞争非常激烈，普通的几次自旋不够用。<b>翻倍是一种「自适应」策略。</b></p>
+<p><b>为什么用 <code>byte</code> + 位移而不是 <code>Math.min(256, ...)</code>？</b>因为这是热路径里的热路径。位运算 + 字节溢出，就是两条指令完成「翻倍 + 封顶」两件事：</p>
+<pre><code>(byte)((postSpins &lt;&lt; 1) | 1)
+// 0→1→3→7→15→31→63→127→255→(byte)255 = -1 → -1 → -1 ...（卡住不再增长）</code></pre>
+<p>而 <code>spins</code> 是 <code>byte</code>，从 -1 开始每次 <code>--spins</code>，<b>要减 256 次才到 0</b>。所以实际自旋次数约 256，和注释第 384 行的 <code>up to 256</code> 吻合。<b>用数据类型的边界代替边界判断——很 Doug Lea。</b></p>
+
+<h3>Q6. park 之前的 <code>node.status = WAITING</code> 和唤醒时的 <code>getAndUnsetStatus(WAITING)</code> 是怎么配合的？</h3>
+<p><b>这是一个 Dekker 式（双向确认）协议</b>（注释第 344–348 行明确说了 <code>Dekker-like scheme</code>）。</p>
+<table class="t">
+<tr><th style="width:50%">睡觉的人（第 709–715 行）</th><th>唤醒的人（第 609–611 行）</th></tr>
+<tr><td>① 我先把自己标成 <code>WAITING</code>（「我要睡了」）</td><td>① 我检查你的 <code>status != 0</code>（确认你真要睡）</td></tr>
+<tr><td>② <b>再检查一遍世界</b>（回到循环顶部重新判断）</td><td>② 我 <b>原子地</b>把你的 <code>WAITING</code> 清成 0（「我答应了」）</td></tr>
+<tr><td>③ 确认没变化，才真的 <code>park()</code></td><td>③ 我 <code>unpark</code> 你</td></tr>
+</table>
+<p><b>两种交错情况都安全：</b></p>
+<ul>
+<li><b>你在我 ③ 之前进来</b>（我还没 park）→ 你清掉了我的 WAITING → 但！我 ③ 是 blind 地 park…… 等等，这里靠的是第二个保险：<b><code>LockSupport</code> 的许可机制</b>。你 <code>unpark</code> 会让许可「预支」，所以我后面那个 park 会立刻返回。</li>
+<li><b>你在我 ③ 之后进来</b>（我已在 park）→ 你 <code>unpark</code> 直接把内核挂起的我拉起来。</li>
+</ul>
+<p><b>两道保险各自负责一个窗口：状态位管「已经睡下去」，许可机制管「还没来得及睡」。</b>缺一不可，这就是为什么这段代码看着啰嗦但一个字节都不能删。</p>
+
+<h3>Q7. <code>next</code> 有时候是 null，为什么查询方法不崩溃？</h3>
+<p><b>因为所有查询方法都从 tail 往 head 走（靠 <code>prev</code>），不走 <code>next</code>。</b></p>
+<p><code>next</code> 会短暂为 null 的两个窗口：</p>
+<ol>
+<li><b>入队时</b>：先 <code>casTail(t, node)</code>，再 <code>t.next = node</code>（第 702–705 行）。<b>这两步之间，tail 已经是新节点，但前驱的 next 还是 null。</b></li>
+<li><b>出队时</b>：先 <code>node.prev = null</code>，再 <code>head = node</code>（第 679–680 行）。</li>
+</ol>
+<p><b>而 <code>prev</code> 是「先写、后被 CAS 发布」的</b>（第 699 行先 <code>setPrevRelaxed</code>，第 702 行才 CAS tail），所以从 tail 出发的 <code>prev</code> 链总是完整、不会中途断掉。</p>
+<p><b>唯一的例外</b>是 <code>signalNext</code> 用了 <code>h.next</code>（第 609 行）——它必须用 next，因为要「找下一位」。所以它小心地做了 null 检查。<b>如果那一刻 next 恰好是 null，就会漏掉这次唤醒——注释第 603–605 行承认了这个可能（<code>This may fail to wake up an eligible thread</code>），并说明由 <code>cancelAcquire</code> 保证活性兜底。</b></p>
+
+<h3>Q8. AQS 为什么用 Unsafe 而不是 VarHandle？</h3>
+<p><b>注释第 426–428 行直接给了答案：</b></p>
+<blockquote style="margin:8px 0;padding:8px 16px;border-left:3px solid var(--bd2);color:var(--tx2)">
+<code>We use jdk.internal Unsafe versions of atomic access methods rather than VarHandles to avoid potential VM bootstrap issues.</code><br>
+（我们使用 <code>jdk.internal</code> 的 Unsafe 版本原子访问方法，而非 VarHandle，是为了<b>避免潜在的 VM 引导问题</b>。）
+</blockquote>
+<p><code>VarHandle</code> 是 Java 9 引入的官方替代品，但 AQS 在 <b>JVM 启动的极早期</b>就可能被用到（比如类加载器的锁、JIT 编译器内部的操作），那时候 VM 还没准备好完整的 VarHandle 机制。<code>jdk.internal.misc.Unsafe</code> 是更低层、启动更早可用的东西。</p>
+<p><b>这也是为什么第 1853–1855 行那个看起来没用的 <code>static { Class&lt;?&gt; ensureLoaded = LockSupport.class; }</code> 存在</b>——同样是为了保证引导顺序。</p>
+
+<h3>Q9. 为什么 <code>acquire</code> 里的入队代码不调用现成的 <code>enqueue()</code>？</h3>
+<p><b>纯粹为了性能。</b>注释第 572–574 行说了：<code>Currently used only for ConditionNodes; other cases are interleaved with acquires.</code></p>
+<p>把入队逻辑内联进主循环有两个好处：</p>
+<ol>
+<li><b>省一次方法调用</b>（在热路径上，虚方法调用的开销不可忽略）</li>
+<li><b>让编译器看到更大的优化窗口</b>——它可以跨「判断队首 → 入队 → 自旋」做寄存器分配和分支预测，方法边界一多就做不到</li>
+</ol>
+<p><b>这是典型的「为性能牺牲 DRY（代码重复）」，而且作者专门留注释说明了原因</b>——这样以后维护的人不会以为是漏改。你在实际项目里做这种取舍时，也务必写清原因。</p>
+
+<h3>Q10. <code>enqueue</code> 里 <code>t.next = node</code> 是普通赋值，不会有并发问题吗？</h3>
+<p><b>不会，因为每个节点的 <code>next</code> 只有它的「前驱」会写。</b></p>
+<p>而你之所以能写这个 <code>next</code>，是因为<b>你刚刚 CAS 赢成了新 tail</b>（第 583 行）——<b>CAS 成功就排除了竞争</b>。全世界只有你一个线程知道「我是新的队尾」，所以只有你会去改前驱的 next。</p>
+<p><b>唯一的例外是 <code>cleanQueue</code> 里的 <code>casNext</code></b>（第 743、751 行）——那里可能有多个清理线程同时想修同一个链接，所以必须用 CAS。<b>能不用 CAS 就不用，这是性能考量的取舍。</b></p>
+
+<h3>Q11. <code>acquire</code> 为什么要 <code>try { tryAcquire... } catch (Throwable ex) { cancelAcquire(...); throw ex; }</code>？</h3>
+<p><b>因为用户写的钩子方法可能抛异常（比如 <code>NullPointerException</code>），但队列必须保持干净。</b></p>
+<p>如果你（用户）的 <code>tryAcquire</code> 抛了异常，而 AQS 不清理就把异常往上抛，那这个线程的节点就<b>永远留在队列里</b>了——它占着位置、但对应的线程已经跑了、status 也不是 CANCELLED。**后果：排在它后面的所有人全部永久饿死。**</p>
+<p><b>所以必须先 <code>cancelAcquire</code>（标记 CANCELLED + <code>cleanQueue</code> + 补唤醒），再把原始异常原样抛出。</b></p>
+<p><b>注意 catch 的是 <code>Throwable</code> 而不是 <code>Exception</code></b>——连 <code>Error</code>（比如 <code>OutOfMemoryError</code>）都抓。因为不管什么异常，队列烂掉都是不可接受的。</p>
+
+<h3>Q12. <code>node.status = WAITING</code> 为什么可以是普通赋值，而 <code>getAndUnsetStatus</code> 必须是原子的？</h3>
+<p><b>因为「谁写哪个位」是被严格划分的。</b>看第 458 行注释：<code>written by owner, atomic bit ops by others</code>。</p>
+<table class="t">
+<tr><th style="width:40%">操作</th><th style="width:22%">谁做</th><th>方式</th></tr>
+<tr><td>把 WAITING 位从 0 设成 1</td><td>节点的主人（要睡觉的那个线程）</td><td><b>普通赋值</b>写整个 <code>status</code></td></tr>
+<tr><td>把 WAITING 位从 1 清成 0</td><td>唤醒者（别的线程）</td><td><b>原子位运算</b> <code>getAndBitwiseAndInt</code></td></tr>
+<tr><td>把整个 status 设成 CANCELLED</td><td>节点的主人自己</td><td><b>普通赋值</b></td></tr>
+</table>
+<p><b>关键洞察：主人设置 WAITING 时，状态一定是 0（第 709 行的判断），所以「设成 1」是个确定的结果，不是「或上一位」，不需要原子。</b>而唤醒者是在不确定当前值的情况下「清掉某一位」，必须用原子位运算，否则可能把主人刚设的位覆盖掉。</p>
+<p><b>「一个人写，其他人只改位」——这是整个 AQS 里最省开销的设计之一。</b></p>
+
+<h3>Q13. 为什么 <code>head</code> 和 <code>tail</code> 是 <code>transient</code>？</h3>
+<p><b>因为序列化一个队列毫无意义。</b></p>
+<ul>
+<li>队列里装的是 <code>Thread</code> 对象——线程无法被序列化并「恢复到另一台机器」</li>
+<li>反序列化出来的对象应该是一个「全新的、没人持有的锁」（<code>state = 0</code>，<code>head = tail = null</code>），而不是保留「某某线程正在排队」这种临时运行时状态</li>
+<li><b><code>state</code> 反而必须序列化</b>——所以第 524 行的 <code>state</code> <b>没有</b> <code>transient</code>。想一下 <code>Semaphore</code>：如果序列化时丢掉了剩余许可数，那恢复出来的信号量就废了</li>
+</ul>
+<p><b>对比表：</b></p>
+<table class="t">
+<tr><th>字段</th><th>序列化吗</th><th>为什么</th></tr>
+<tr><td class="mono">state</td><td><b>是</b></td><td>业务数据（许可数/计数/重入次数），必须保留</td></tr>
+<tr><td class="mono">head / tail</td><td>否（transient）</td><td>临时运行时状态，装的是线程</td></tr>
+<tr><td class="mono">firstWaiter / lastWaiter</td><td>否（transient）</td><td>同上</td></tr>
+<tr><td class="mono">exclusiveOwnerThread</td><td>否（transient）</td><td>线程无法序列化</td></tr>
+<tr><td class="mono">serialVersionUID</td><td>—</td><td>版本号本身</td></tr>
+</table>
+
+<h2 id="s16"><span class="num">16</span>一页速查表</h2>
+
+<h3>16.1 所有变量（含被用到的行号）</h3>
+<table class="t">
+<tr><th style="width:20%">变量</th><th style="width:11%">定义行</th><th style="width:20%">类型</th><th>作用 · 主要被用在哪里</th></tr>
+<tr><td class="mono">state</td><td>524</td><td class="mono">volatile int</td><td>同步状态（含义由子类定）· 通过 540/556 改，第 1511、1512 行保存/恢复</td></tr>
+<tr><td class="mono">head</td><td>514</td><td class="mono">volatile Node</td><td>队首/哨兵 · 568（初始化）、657（判队首）、680（出队）、1008/1095（唤醒）、1112/1144/1185/1234（查询）</td></tr>
+<tr><td class="mono">tail</td><td>519</td><td class="mono">volatile Node</td><td>队尾 · 579/698（读）、583/702（CAS）、569（初始化时赋值）、595/735/1112（倒序遍历起点）</td></tr>
+<tr><td class="mono">Node.prev</td><td>455</td><td class="mono">volatile Node</td><td>前驱 · 580/699（入队）、679（出队置 null）、656/736（遍历）、1527（判断已入队）</td></tr>
+<tr><td class="mono">Node.next</td><td>456</td><td class="mono">volatile Node</td><td>后继 · 584/705（入队时设）、681（出队置 null）、609/618（唤醒时找下一位）、749（清理时修）</td></tr>
+<tr><td class="mono">Node.waiter</td><td>457</td><td class="mono">Thread</td><td>代表的线程 · 586/611（unpark）、697（入队时设）、682/773（清理时置 null）、1169/1255（查询比对）</td></tr>
+<tr><td class="mono">Node.status</td><td>458</td><td class="mono">volatile int</td><td>状态位图 · 609/619（检查）、610/620（清 WAITING）、658/740（判取消）、709/710（设 WAITING）、774（设 CANCELLED）、1504（设 COND\|WAITING）</td></tr>
+<tr><td class="mono">WAITING</td><td>449</td><td class="mono">int = 1</td><td>「我在等」· 610/620/710</td></tr>
+<tr><td class="mono">CANCELLED</td><td>450</td><td class="mono">int = 0x80000000</td><td>「我放弃」· 774（设为 CANCELLED）、780（作为返回值）、1515（条件等待失败时）</td></tr>
+<tr><td class="mono">COND</td><td>451</td><td class="mono">int = 2</td><td>「我在等条件」· 1453、1504</td></tr>
+<tr><td class="mono">STATUS / NEXT / PREV</td><td>480–485</td><td class="mono">long</td><td>Node 字段偏移量 · 462/465/468/471/474/477</td></tr>
+<tr><td class="mono">STATE / HEAD / TAIL</td><td>1846–1851</td><td class="mono">long</td><td>AQS 字段偏移量 · 556/562/568</td></tr>
+<tr><td class="mono">U</td><td>1845</td><td class="mono">Unsafe</td><td>CAS/原子读写工具 · 全文件所有 U.xxx 调用</td></tr>
+<tr><td class="mono">spins</td><td>639（局部）</td><td class="mono">byte</td><td>剩余自旋次数 · 706–707（消耗）、713（重置）</td></tr>
+<tr><td class="mono">postSpins</td><td>639（局部）</td><td class="mono">byte</td><td>下次自旋基数（每次翻倍）· 713</td></tr>
+<tr><td class="mono">first</td><td>640（局部）</td><td class="mono">boolean</td><td>我是队首吗 · 656/657/666/678/706</td></tr>
+<tr><td class="mono">interrupted</td><td>640（局部）</td><td class="mono">boolean</td><td>等待期间被打断过吗（记忆型）· 685、721、725、778</td></tr>
+<tr><td class="mono">pred</td><td>641（局部）</td><td class="mono">Node</td><td>我的前驱 · 656/658/661/666/681/696/725</td></tr>
+<tr><td class="mono">firstWaiter</td><td>1434</td><td class="mono">ConditionNode</td><td>条件队列首 · 1451、1471、1486、1507、1536</td></tr>
+<tr><td class="mono">lastWaiter</td><td>1436</td><td class="mono">ConditionNode</td><td>条件队列尾 · 1452、1505、1510、1535</td></tr>
+<tr><td class="mono">nextWaiter</td><td>494</td><td class="mono">ConditionNode</td><td>条件队列的下一张票 · 1450、1509、1537</td></tr>
+</table>
+
+<h3>16.2 所有方法一览</h3>
+<table class="t">
+<tr><th style="width:34%">方法</th><th style="width:9%">行号</th><th>一句话</th></tr>
+<tr><td class="mono">getState / setState / compareAndSetState</td><td>531/540/555</td><td>给子类用的三个改状态的口子</td></tr>
+<tr><td class="mono">casTail</td><td>561</td><td>抢占队尾（入队唯一闸门）</td></tr>
+<tr><td class="mono">tryInitializeHead</td><td>566</td><td>惰性创建哑结点</td></tr>
+<tr><td class="mono">enqueue</td><td>576</td><td>入队（只给 ConditionNode 用）</td></tr>
+<tr><td class="mono">isEnqueued</td><td>594</td><td>从 tail 倒着找，我还在队列里吗</td></tr>
+<tr><td class="mono">signalNext</td><td>607</td><td><b>唤醒下一位（所有释放的终点）</b></td></tr>
+<tr><td class="mono">signalNextIfShared</td><td>616</td><td>共享模式顺手也唤醒下一位（传播）</td></tr>
+<tr><td class="mono">acquire</td><td>636</td><td><b>★ 唯一的引擎，90 行</b></td></tr>
+<tr><td class="mono">cleanQueue</td><td>733</td><td>从 tail 扫，把取消的人摘掉</td></tr>
+<tr><td class="mono">cancelAcquire</td><td>770</td><td>我放弃了：标 CANCELLED + 清队列 + 处理中断</td></tr>
+<tr><td class="mono">tryAcquire / tryRelease</td><td>815/841</td><td>子类钩子 · 独占</td></tr>
+<tr><td class="mono">tryAcquireShared / tryReleaseShared</td><td>877/902</td><td>子类钩子 · 共享</td></tr>
+<tr><td class="mono">isHeldExclusively</td><td>920</td><td>子类钩子 · 我现在独占持有吗</td></tr>
+<tr><td class="mono">acquire / acquireInterruptibly / tryAcquireNanos</td><td>936/955/979</td><td>门面 · 独占获取</td></tr>
+<tr><td class="mono">release</td><td>1006</td><td>门面 · 独占释放</td></tr>
+<tr><td class="mono">acquireShared / acquireSharedInterruptibly / tryAcquireSharedNanos</td><td>1025/1043/1067</td><td>门面 · 共享获取（<code>latch.await()</code> 走这个）</td></tr>
+<tr><td class="mono">releaseShared</td><td>1093</td><td>门面 · 共享释放（<code>latch.countDown()</code> 走这个）</td></tr>
+<tr><td class="mono">hasQueuedThreads / hasContended</td><td>1111/1127</td><td>有人排队吗 / 历史上竞争过吗</td></tr>
+<tr><td class="mono">getFirstQueuedThread</td><td>1142</td><td>队首那个线程是谁</td></tr>
+<tr><td class="mono">isQueued</td><td>1165</td><td>这个线程在排队吗</td></tr>
+<tr><td class="mono">apparentlyFirstQueuedIsExclusive</td><td>1183</td><td>队首是独占请求吗（防写锁饥饿）</td></tr>
+<tr><td class="mono">hasQueuedPredecessors</td><td>1232</td><td><b>★ 公平锁的开关</b></td></tr>
+<tr><td class="mono">getQueueLength / getQueuedThreads</td><td>1252/1272</td><td>队里多少人 / 都是谁</td></tr>
+<tr><td class="mono">getExclusiveQueuedThreads / getSharedQueuedThreads</td><td>1290/1310</td><td>按模式过滤</td></tr>
+<tr><td class="mono">toString</td><td>1331</td><td>调试字符串（<code>[State = 3, nonempty queue]</code>）</td></tr>
+<tr><td class="mono">owns / hasWaiters / getWaitQueueLength / getWaitingThreads</td><td>1347–1415</td><td>Condition 相关的查询</td></tr>
+<tr><td class="mono">doSignal</td><td>1448</td><td>把条件队列的人搬到同步队列</td></tr>
+<tr><td class="mono">signal / signalAll</td><td>1470/1485</td><td>唤醒一个 / 全部</td></tr>
+<tr><td class="mono">enableWait</td><td>1501</td><td>入条件队列 + 释放锁（返回 savedState）</td></tr>
+<tr><td class="mono">canReacquire</td><td>1525</td><td>我被搬进同步队列了吗</td></tr>
+<tr><td class="mono">unlinkCancelledWaiters</td><td>1534</td><td>摘掉条件队列里取消的人</td></tr>
+<tr><td class="mono">await / awaitUninterruptibly / awaitNanos / awaitUntil / await(time,unit)</td><td>1607/1565/1657/1700/1741</td><td>五种等待（骨架完全一致）</td></tr>
+<tr><td class="mono">isOwnedBy / hasWaiters / getWaitQueueLength / getWaitingThreads<br>（ConditionObject 内）</td><td>1778–1841</td><td>条件对象的自查方法</td></tr>
+</table>
+
+<h3>16.3 三条最重要的心法</h3>
+
+<div class="tip">
+<span class="lb">心法一：一条队列，两种模式，一个引擎</span>
+所有加锁入口 → <code>acquire(node, arg, shared, interruptible, timed, time)</code>（636 行）。<br>
+所有解锁入口 → <code>signalNext(head)</code>（607 行）。<br>
+<b>你的 ReentrantLock、CountDownLatch、Semaphore、线程池，全都在这一条路上。</b>
+</div>
+
+<div class="tip">
+<span class="lb">心法二：所有「奇怪」的写法都是为了并发正确性</span>
+· <code>&lt; 0</code> 判取消 → 因为 CANCELLED 被设计成负数<br>
+· <code>prev = null</code> 判出队 → 因为 <code>next</code> 有 null 窗口，<code>prev</code> 没有<br>
+· 先清 WAITING 再 unpark → 顺序反了就丢唤醒<br>
+· <code>catch (Throwable)</code> 再 rethrow → 不让异常留下僵尸节点<br>
+<b>看到「没必要这么绕」的代码时，先假设作者是对的，再去找那个窗口期。</b>
+</div>
+
+<div class="tip">
+<span class="lb">心法三：state 是子类的，队列是 AQS 的</span>
+想搞懂任何一个基于 AQS 的类（ReentrantLock / CountDownLatch / Semaphore / ReentrantReadWriteLock / ThreadPoolExecutor.Worker），
+<b>只需要问三个问题</b>：<br>
+① <code>state</code> 在这个类里代表什么数字？<br>
+② <code>tryAcquire</code> / <code>tryRelease</code>（或 Shared 版）怎么写？<br>
+③ 用独占还是共享？<br>
+<b>剩下的（排队、唤醒、取消）全都是同一套 AQS 代码，你刚刚已经全部读完了。</b>
+</div>
+
+<div class="meta" style="margin-top:48px">
+<b>文件位置汇总</b><br>
+本文档：<code>D:\learn\xh-learn\docs\AQS源码逐行详解.html</code><br>
+AQS 源码（JDK 17，1857 行）：<code>D:\learn\xh-learn\docs\src\AbstractQueuedSynchronizer.java</code><br>
+CountDownLatch 源码：<code>D:\learn\xh-learn\docs\src\CountDownLatch.java</code><br>
+ReentrantLock 源码：<code>D:\learn\xh-learn\docs\src\ReentrantLock.java</code><br>
+LockSupport 源码：<code>D:\learn\xh-learn\docs\src\LockSupport.java</code><br>
+原始位置：<code>C:\Program Files\Java\jdk-17.0.20.1\lib\src.zip</code><br><br>
+<b>下一步建议</b><br>
+① 把 <code>Ticket.java</code> 第 31、32 行放开（让 <code>CountDownLatch(3)</code> 真的能归零）<br>
+② 把 <code>D:\learn\xh-learn\docs\src\CountDownLatch.java</code> 拖进 IDEA 打开，对着第 171–185 行看<br>
+③ 按 14.3 节那张表打断点，用 <code>F7</code> 单步走一遍 <code>latch.await()</code><br>
+④ 走通之后，再去看 <code>ReentrantLock.java</code> 的 <code>NonfairSync</code> / <code>FairSync</code>（就在同一个 <code>src</code> 目录里），
+对照第 16.2 节的心法三自己推一遍——你会发现它简单得不像一个锁
+</div>
+
+</div>
+</body>
+</html>
